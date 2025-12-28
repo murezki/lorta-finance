@@ -1,0 +1,722 @@
+<!-- main.html -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lorta — Transaction</title>
+  <link rel="stylesheet" href="styles2.css">
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="auth.js"></script>
+  <script>
+    (async () => {
+      const isAuthenticated = await authManager.requireAuth();
+      if (!isAuthenticated) return;
+      
+      try {
+        const transactions = await dbManager.loadTransactions();
+        const bills = await dbManager.loadBills();
+        
+      } catch (error) {
+        console.error('Failed to load user data:', error);
+      }
+    })();
+  </script>
+  <div class="mobile-overlay" id="mobileOverlay"></div>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="index.html" aria-label="Lorta (logo)">
+        <img class="brand__logo" src="main/logo-lorta.png" alt="Lorta logo" width="34" height="34">
+        <span class="brand__name">Lorta</span>
+      </a>
+      <div class="side-section">
+        <div class="side-section__title">Menu</div>
+        <nav class="menu" aria-label="Main menu">
+          <a class="menu__item is-active" href="transaction.html" aria-current="page"><img class="menu__icon" src="main/icon-transaction.png" alt=""><span class="menu__text">Transaction</span></a>
+          <a class="menu__item" href="#"><img class="menu__icon" src="main/icon-ai-chat.png" alt=""><span class="menu__text">Lorta AI Chat</span></a>
+          <a class="menu__item" href="#"><img class="menu__icon" src="main/icon-bills.png" alt=""><span class="menu__text">Bills</span></a>
+          <a class="menu__item" href="#"><img class="menu__icon" src="main/icon-scan-receipt.png" alt=""><span class="menu__text">Scan the receipt</span></a>
+          <a class="menu__item" href="#"><img class="menu__icon" src="main/icon-create-document.png" alt=""><span class="menu__text">Creating a document</span></a>
+          <a class="menu__item" href="#"><img class="menu__icon" src="main/icon-learn-business.png" alt=""><span class="menu__text">Learn business</span></a>
+        </nav>
+      </div>
+      <div class="side-section side-section--spaced">
+        <div class="side-section__title">General</div>
+        <nav class="menu" aria-label="General menu">
+          <a class="menu__item" href="#"><img class="menu__icon" src="main/icon-settings.png" alt=""><span class="menu__text">Settings</span></a>
+          <a class="menu__item" href="#"><img class="menu__icon" src="main/icon-help.png" alt=""><span class="menu__text">Help</span></a>
+        </nav>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <button type="button" class="hamburger-btn" id="hamburgerBtn" aria-label="Open menu">
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 12h18M3 6h18M3 18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <div class="topbar__title"><h1 class="page-title">Transaction</h1></div>
+        <label class="search" aria-label="Search"><img class="search__icon" src="main/icon-search.png" alt="" width="22" height="22"><input class="search__input" type="search" placeholder="Search anything…"></label>
+        <div class="user">
+          <div class="user__meta"><div class="user__name">Alikhan</div><div class="user__mail">Alikhanrocks@gmail.com</div></div>
+          <img class="user__avatar" src="main/user-avatar.png" alt="User avatar" width="32" height="32">
+        </div>
+      </header>
+      <section class="topbar topbar--tall" aria-hidden="true">
+        <div class="panel-actions" role="toolbar" aria-label="Transaction tools">
+          <div class="dropdown js-range" aria-haspopup="listbox" aria-expanded="false">
+            <button type="button" class="btn btn--white dropdown__button" id="rangeBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="rangeMenu"><span class="btn__text" data-default-label="Last 30 Days">Last 30 Days</span><svg class="btn__chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <ul class="dropdown__menu" id="rangeMenu" role="listbox" aria-label="Choose time range">
+              <li><button type="button" class="dropdown__option" role="option" data-value="today" aria-selected="false">Today</button></li>
+              <li><button type="button" class="dropdown__option" role="option" data-value="this-week" aria-selected="false">This Week</button></li>
+              <li><button type="button" class="dropdown__option" role="option" data-value="last-30" aria-selected="true">Last 30 Days</button></li>
+              <li><button type="button" class="dropdown__option" role="option" data-value="this-year" aria-selected="false">This Year</button></li>
+            </ul>
+          </div>
+          <button type="button" class="btn btn--white" id="exportBtn" aria-label="Export transactions"><img class="btn__icon" src="main/icon-export.png" alt="" width="20" height="20" aria-hidden="true">Export</button>
+        </div>
+        <div class="mini-panels" aria-label="Transaction quick panels">
+          <div class="mini-panel" role="group" aria-label="Summary panel 1"><div class="mini-panel__card" aria-hidden="true"><div class="mini-panel__content"><img class="mini-panel__img" src="main/icon-net-worth.png" alt="Net worth icon" width="44" height="44"><div class="mini-panel__texts"><div class="mini-panel__value" id="txTotalBalanceValue">0₸</div><div class="mini-panel__sub">Net Worth Across All</div></div></div></div><div class="mini-panel__label" id="txTotalBalanceLabel">Total Balance</div></div>
+          <div class="mini-panel" role="group" aria-label="Summary panel 2"><div class="mini-panel__card" aria-hidden="true"><div class="mini-panel__content"><img class="mini-panel__img" src="main/icon-income.png" alt="Income icon" width="44" height="44"><div class="mini-panel__texts"><div class="mini-panel__value" id="txIncomeValue">0₸</div><div class="mini-panel__sub">Total income</div></div></div></div><div class="mini-panel__label" id="txIncomeLabel">Monthly Income</div></div>
+          <div class="mini-panel" role="group" aria-label="Summary panel 3"><div class="mini-panel__card" aria-hidden="true"><div class="mini-panel__content"><img class="mini-panel__img" src="main/icon-expenses.png" alt="Expenses icon" width="44" height="44"><div class="mini-panel__texts"><div class="mini-panel__value" id="txExpensesValue">0₸</div><div class="mini-panel__sub">Total Expenses</div></div></div></div><div class="mini-panel__label" id="txExpensesLabel">Monthly Expenses</div></div>
+          <div class="mini-panel" role="group" aria-label="Summary panel 4"><div class="mini-panel__card" aria-hidden="true"><div class="mini-panel__content"><img class="mini-panel__img" src="main/icon-profit.png" alt="Profit icon" width="44" height="44"><div class="mini-panel__texts"><div class="mini-panel__value" id="txProfitValue">0₸</div><div class="mini-panel__sub">Total Profit</div></div></div></div><div class="mini-panel__label" id="txProfitLabel">Monthly Profit</div></div>
+        </div>
+      </section>
+      <section class="topbar topbar--xl" aria-hidden="true">
+        <div class="overview"><div class="overview__title">Transactions Overview</div></div>
+        <div class="overview-switch" role="group" aria-label="Switch period">
+          <button type="button" class="btn btn--white toggle-btn" id="monthlyBtn" aria-pressed="false"><span class="btn__text">Monthly</span></button>
+          <button type="button" class="btn btn--white toggle-btn" id="yearlyBtn" aria-pressed="false"><span class="btn__text">Yearly</span></button>
+        </div>
+        <div class="tx-chart__legend" aria-hidden="true">
+          <span class="tx-chart__key"><span class="tx-chart__swatch tx-chart__swatch--earning"></span>Earning</span>
+          <span class="tx-chart__key"><span class="tx-chart__swatch tx-chart__swatch--spending"></span>Spending</span>
+        </div>
+        <div class="tx-chart" aria-label="Transactions chart" role="img">
+          <canvas class="tx-chart__canvas" id="txChart"></canvas>
+          <div class="tx-chart__empty" id="txChartEmpty" aria-hidden="true">No transaction data to build chart</div>
+          <div class="tx-chart__tooltip tx-tooltip" id="txChartTooltip" aria-hidden="true"></div>
+        </div>
+      </section>
+      <section class="topbar topbar--recent" aria-hidden="true">
+        <div class="recentbar">
+          <div class="recentbar__title">Recent Transaction</div>
+          <div class="recentbar__actions" role="toolbar" aria-label="Recent transaction tools">
+            <label class="search" aria-label="Search transaction"><img class="search__icon" src="main/icon-search.png" alt="" width="22" height="22"><input class="search__input" id="txSearchInput" type="search" placeholder="Search transaction..." autocomplete="off"><div class="search-suggest" id="txSearchSuggest" aria-hidden="true" role="listbox" aria-label="Transaction suggestions"></div></label>
+            <div class="dropdown js-category" aria-haspopup="listbox" aria-expanded="false">
+              <button type="button" class="btn btn--white dropdown__button" id="categoryBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="categoryMenu"><span class="btn__text" data-default-label="All category">All category</span><svg class="btn__chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <ul class="dropdown__menu" id="categoryMenu" role="listbox" aria-label="Choose category">
+                <li><button type="button" class="dropdown__option" role="option" data-value="all" aria-selected="true">All category</button></li>
+                <li><button type="button" class="dropdown__option" role="option" data-value="food" aria-selected="false">Food &amp; Drinks</button></li>
+                <li><button type="button" class="dropdown__option" role="option" data-value="transport" aria-selected="false">Transport</button></li>
+                <li><button type="button" class="dropdown__option" role="option" data-value="utilities" aria-selected="false">Utilities</button></li>
+                <li><button type="button" class="dropdown__option" role="option" data-value="salary" aria-selected="false">Salary</button></li>
+                <li><button type="button" class="dropdown__option" role="option" data-value="entertainment" aria-selected="false">Entertainment</button></li>
+                <li><button type="button" class="dropdown__option" role="option" data-value="other" aria-selected="false">Other</button></li>
+              </ul>
+            </div>
+            <div class="dropdown js-filter" aria-haspopup="listbox" aria-expanded="false">
+              <button type="button" class="btn btn--white dropdown__button" id="filterBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="filterMenu" aria-label="Filter transactions"><img class="btn__icon" src="main/icon-filter.png" alt="" width="20" height="20" aria-hidden="true"><span class="btn__text" data-default-label="Filter">Filter</span><svg class="btn__chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <ul class="dropdown__menu" id="filterMenu" role="listbox" aria-label="Choose sorting">
+                <li><button type="button" class="dropdown__option filter-option" role="option" data-filter="date" data-state="none" aria-selected="false"><span class="filter-option__text">Date</span><span class="filter-option__icon" aria-hidden="true"></span></button></li>
+                <li><button type="button" class="dropdown__option filter-option" role="option" data-filter="amount" data-state="none" aria-selected="false"><span class="filter-option__text">Amount</span><span class="filter-option__icon" aria-hidden="true"></span></button></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="topbar topbar--activity" aria-hidden="true">
+        <div class="activity-grid" role="row" aria-label="Transaction headers">
+          <div class="activity__title">Activity</div><div class="activity__head">ID</div><div class="activity__head">Date</div><div class="activity__head">Price</div><div class="activity__head">Time</div><div class="activity__head">Category</div><div class="activity__head">Status</div><div class="activity__head activity__head--actions" aria-hidden="true"></div>
+        </div>
+      </section>
+      <div class="activity-list" id="activityList" aria-hidden="true"></div>
+      <div class="transactions-footer" aria-hidden="true">
+        <button type="button" class="btn btn--white" id="addTransactionBtn" aria-label="Add a new transaction">Adding a new transaction</button>
+      </div>
+      <section class="topbar topbar--tall-bills" aria-hidden="true">
+        <div class="panel-actions" role="toolbar" aria-label="Bills tools">
+          <div class="dropdown js-range-bills" aria-haspopup="listbox" aria-expanded="false">
+            <button type="button" class="btn btn--white dropdown__button" id="rangeBtnBills" aria-haspopup="listbox" aria-expanded="false" aria-controls="rangeMenuBills"><span class="btn__text" data-default-label="Last 30 Days">Last 30 Days</span><svg class="btn__chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <ul class="dropdown__menu" id="rangeMenuBills" role="listbox" aria-label="Choose time range">
+              <li><button type="button" class="dropdown__option" role="option" data-value="today" aria-selected="false">Today</button></li>
+              <li><button type="button" class="dropdown__option" role="option" data-value="this-week" aria-selected="false">This Week</button></li>
+              <li><button type="button" class="dropdown__option" role="option" data-value="last-30" aria-selected="true">Last 30 Days</button></li>
+              <li><button type="button" class="dropdown__option" role="option" data-value="this-year" aria-selected="false">This Year</button></li>
+            </ul>
+          </div>
+          <button type="button" class="btn btn--white" id="exportBtnBills" aria-label="Export bills"><img class="btn__icon" src="main/icon-export.png" alt="" width="20" height="20" aria-hidden="true">Export</button>
+        </div>
+        <div class="mini-panels mini-panels--bills" aria-label="Bills quick panels">
+          <div class="mini-panel" role="group" aria-label="Bills panel 1"><div class="mini-panel__card" aria-hidden="true"><div class="mini-panel__content"><img class="mini-panel__img" src="main/icon-bills-total.png" alt="Bills icon 1" width="44" height="44"><div class="mini-panel__texts"><div class="mini-panel__value" id="billsTotalDisplayedValue">0₸</div><div class="mini-panel__sub">Paid For</div></div></div></div><div class="mini-panel__label" id="billsTotalDisplayedLabel">Total displayed</div></div>
+          <div class="mini-panel" role="group" aria-label="Bills panel 2"><div class="mini-panel__card" aria-hidden="true"><div class="mini-panel__content"><img class="mini-panel__img" src="main/icon-bills-paid.png" alt="Bills icon 2" width="44" height="44"><div class="mini-panel__texts"><div class="mini-panel__value" id="billsPaidValue">0₸</div><div class="mini-panel__sub">Paid For</div></div></div></div><div class="mini-panel__label" id="billsPaidLabel">Total Paid For</div></div>
+          <div class="mini-panel" role="group" aria-label="Bills panel 3"><div class="mini-panel__card" aria-hidden="true"><div class="mini-panel__content"><img class="mini-panel__img" src="main/icon-bills-expected.png" alt="Bills icon 3" width="44" height="44"><div class="mini-panel__texts"><div class="mini-panel__value" id="billsExpectedValue">0₸</div><div class="mini-panel__sub">Payment is Expected</div></div></div></div><div class="mini-panel__label" id="billsExpectedLabel">Total Payment Expected</div></div>
+        </div>
+      </section>
+      <section class="topbar topbar--xl-bills" aria-hidden="true">
+        <div class="overview"><div class="overview__title">Bills Schedule</div></div>
+        <div class="overview-switch" role="group" aria-label="Switch period for bills">
+          <button type="button" class="btn btn--white toggle-btn" id="monthlyBtnBills" aria-pressed="false"><span class="btn__text">Monthly</span></button>
+          <button type="button" class="btn btn--white toggle-btn" id="yearlyBtnBills" aria-pressed="false"><span class="btn__text">Yearly</span></button>
+        </div>
+        <div class="tx-chart__legend" aria-hidden="true">
+          <span class="tx-chart__key"><span class="tx-chart__swatch tx-chart__swatch--paid"></span>Paid for</span>
+          <span class="tx-chart__key"><span class="tx-chart__swatch tx-chart__swatch--expected"></span>Expected</span>
+          <span class="tx-chart__key"><span class="tx-chart__swatch tx-chart__swatch--overdue"></span>Overdue</span>
+        </div>
+        <div class="tx-chart" aria-label="Bills chart" role="img">
+          <canvas class="tx-chart__canvas" id="billsChart"></canvas>
+          <div class="tx-chart__empty" id="billsChartEmpty" aria-hidden="true">No bills data to build chart</div>
+          <div class="tx-chart__tooltip tx-tooltip" id="billsChartTooltip" aria-hidden="true"></div>
+        </div>
+      </section>
+      <section class="topbar topbar--recent-bills" aria-hidden="true">
+        <div class="recentbar">
+          <div class="recentbar__title">Recent Bills</div>
+          <div class="recentbar__actions" role="toolbar" aria-label="Recent bills tools">
+            <label class="search" aria-label="Search bill"><img class="search__icon" src="main/icon-search.png" alt="" width="22" height="22"><input class="search__input" id="billsSearchInput" type="search" placeholder="Search bills..." autocomplete="off"><div class="search-suggest" id="billsSearchSuggest" aria-hidden="true" role="listbox" aria-label="Bills suggestions"></div></label>
+            <div class="dropdown js-category-bills" aria-haspopup="listbox" aria-expanded="false">
+              <button type="button" class="btn btn--white dropdown__button" id="categoryBtnBills" aria-haspopup="listbox" aria-expanded="false" aria-controls="categoryMenuBills"><span class="btn__text" data-default-label="All category">All category</span><svg class="btn__chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <ul class="dropdown__menu" id="categoryMenuBills" role="listbox" aria-label="Choose category">
+                <li><button type="button" class="dropdown__option" role="option" data-value="all" aria-selected="true">All category</button></li>
+                <li><button type="button" class="dropdown__option" role="option" data-value="food" aria-selected="false">Food &amp; Drinks</button></li>
+                <li><button type="button" class="dropdown__option" role="option" data-value="transport" aria-selected="false">Transport</button></li>
+                <li><button type="button" class="dropdown__option" role="option" data-value="utilities" aria-selected="false">Utilities</button></li>
+                <li><button type="button" class="dropdown__option" role="option" data-value="salary" aria-selected="false">Salary</button></li>
+                <li><button type="button" class="dropdown__option" role="option" data-value="entertainment" aria-selected="false">Entertainment</button></li>
+                <li><button type="button" class="dropdown__option" role="option" data-value="other" aria-selected="false">Other</button></li>
+              </ul>
+            </div>
+            <div class="dropdown js-filter-bills" aria-haspopup="listbox" aria-expanded="false">
+              <button type="button" class="btn btn--white dropdown__button" id="filterBtnBills" aria-haspopup="listbox" aria-expanded="false" aria-controls="filterMenuBills" aria-label="Filter bills"><img class="btn__icon" src="main/icon-filter.png" alt="" width="20" height="20" aria-hidden="true"><span class="btn__text" data-default-label="Filter">Filter</span><svg class="btn__chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <ul class="dropdown__menu" id="filterMenuBills" role="listbox" aria-label="Choose sorting for bills">
+                <li><button type="button" class="dropdown__option filter-option" role="option" data-filter="date" data-state="none" aria-selected="false"><span class="filter-option__text">Date</span><span class="filter-option__icon" aria-hidden="true"></span></button></li>
+                <li><button type="button" class="dropdown__option filter-option" role="option" data-filter="amount" data-state="none" aria-selected="false"><span class="filter-option__text">Amount</span><span class="filter-option__icon" aria-hidden="true"></span></button></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="topbar topbar--activity-bills" aria-hidden="true">
+        <div class="activity-grid" role="row" aria-label="Bills headers">
+          <div class="activity__title">Activity</div><div class="activity__head">ID</div><div class="activity__head">Date</div><div class="activity__head">Price</div><div class="activity__head">Time</div><div class="activity__head">Category</div><div class="activity__head">Status</div><div class="activity__head activity__head--actions" aria-hidden="true"></div>
+        </div>
+      </section>
+      <div class="activity-list--bills" id="billsActivityList" aria-hidden="true"></div>
+      <div class="bills-footer" aria-hidden="true">
+        <button type="button" class="btn btn--white" id="addBillBtn" aria-label="Add a new bill">Adding a new bill</button>
+      </div>
+      <div class="modal" id="billModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="billModalTitle">
+        <div class="modal__overlay" data-close="true"></div>
+        <div class="modal__content" role="document">
+          <div class="modal__header">
+            <h2 class="modal__title" id="billModalTitle">Add a new bill</h2>
+            <button type="button" class="modal__close" id="billModalClose" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+          </div>
+          <form class="modal__form" id="billForm" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label class="field__label" for="billActivity">Activity</label>
+                <input class="field__input" id="billActivity" name="activity" type="text" placeholder="e.g., LLP Vector Utilities" required>
+                <div class="field__error" id="errorActivity" aria-live="polite"></div>
+              </div>
+              <div class="field">
+                <label class="field__label" for="billDate">Date</label>
+                <input class="field__input" id="billDate" name="date" type="date" required>
+                <div class="field__error" id="errorDate" aria-live="polite"></div>
+              </div>
+              <div class="field">
+                <label class="field__label" for="billPrice">Price (negative)</label>
+                <input class="field__input" id="billPrice" name="price" type="number" step="1" placeholder="-18990" required>
+                <div class="field__hint">Enter a negative number. This is an expense.</div>
+                <div class="field__error" id="errorPrice" aria-live="polite"></div>
+              </div>
+              <div class="field">
+                <label class="field__label" for="billTime">Time</label>
+                <input class="field__input" id="billTime" name="time" type="time" required>
+                <div class="field__error" id="errorTime" aria-live="polite"></div>
+              </div>
+              <div class="field">
+                <div class="dropdown js-category-modal" aria-haspopup="listbox" aria-expanded="false">
+                  <button type="button" class="btn btn--white dropdown__button" id="categoryBtnModal" aria-haspopup="listbox" aria-expanded="false" aria-controls="categoryMenuModal"><span class="btn__text" data-default-label="Choose category">Choose category</span><svg class="btn__chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                  <ul class="dropdown__menu" id="categoryMenuModal" role="listbox" aria-label="Choose category">
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Food & Drinks" aria-selected="false">Food &amp; Drinks</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Transport" aria-selected="false">Transport</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Utilities" aria-selected="false">Utilities</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Salary" aria-selected="false">Salary</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Entertainment" aria-selected="false">Entertainment</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Other" aria-selected="false">Other</button></li>
+                  </ul>
+                </div>
+                <input type="hidden" id="billCategoryValue" name="category">
+                <div class="field__error" id="errorCategory" aria-live="polite"></div>
+              </div>
+              <div class="field">
+                <div class="dropdown js-status-modal" aria-haspopup="listbox" aria-expanded="false">
+                  <button type="button" class="btn btn--white dropdown__button" id="statusBtnModal" aria-haspopup="listbox" aria-expanded="false" aria-controls="statusMenuModal"><span class="btn__text" data-default-label="Choose status">Choose status</span><svg class="btn__chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                  <ul class="dropdown__menu" id="statusMenuModal" role="listbox" aria-label="Choose status">
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Paid" aria-selected="false">Paid</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Awaiting" aria-selected="false">Awaiting</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Overdue" aria-selected="false">Overdue</button></li>
+                  </ul>
+                </div>
+                <input type="hidden" id="billStatusValue" name="status">
+                <div class="field__error" id="errorStatus" aria-live="polite"></div>
+              </div>
+            </div>
+            <div class="modal__footer">
+              <button type="button" class="btn btn--white" id="billCancelBtn">Cancel</button>
+              <button type="submit" class="btn btn--white" id="billCreateBtn">Create</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="modal" id="transactionModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="transactionModalTitle">
+        <div class="modal__overlay" data-close="true"></div>
+        <div class="modal__content" role="document">
+          <div class="modal__header">
+            <h2 class="modal__title" id="transactionModalTitle">Add a new transaction</h2>
+            <button type="button" class="modal__close" id="transactionModalClose" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+          </div>
+          <form class="modal__form" id="transactionForm" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label class="field__label" for="txActivity">Activity</label>
+                <input class="field__input" id="txActivity" name="activity" type="text" placeholder="e.g., Coffee Shop Purchase" required>
+                <div class="field__error" id="errorTxActivity" aria-live="polite"></div>
+              </div>
+              <div class="field">
+                <label class="field__label" for="txDate">Date</label>
+                <input class="field__input" id="txDate" name="date" type="date" required>
+                <div class="field__error" id="errorTxDate" aria-live="polite"></div>
+              </div>
+              <div class="field">
+                <label class="field__label" for="txPrice">Price</label>
+                <input class="field__input" id="txPrice" name="price" type="number" step="1" placeholder="5000 or -5000" required>
+                <div class="field__hint">Positive for income, negative for expense.</div>
+                <div class="field__error" id="errorTxPrice" aria-live="polite"></div>
+              </div>
+              <div class="field">
+                <label class="field__label" for="txTime">Time</label>
+                <input class="field__input" id="txTime" name="time" type="time" required>
+                <div class="field__error" id="errorTxTime" aria-live="polite"></div>
+              </div>
+              <div class="field">
+                <div class="dropdown js-category-tx-modal" aria-haspopup="listbox" aria-expanded="false">
+                  <button type="button" class="btn btn--white dropdown__button" id="categoryBtnTxModal" aria-haspopup="listbox" aria-expanded="false" aria-controls="categoryMenuTxModal"><span class="btn__text" data-default-label="Choose category">Choose category</span><svg class="btn__chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                  <ul class="dropdown__menu" id="categoryMenuTxModal" role="listbox" aria-label="Choose category">
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Food & Drinks" aria-selected="false">Food &amp; Drinks</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Transport" aria-selected="false">Transport</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Utilities" aria-selected="false">Utilities</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Salary" aria-selected="false">Salary</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Entertainment" aria-selected="false">Entertainment</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Other" aria-selected="false">Other</button></li>
+                  </ul>
+                </div>
+                <input type="hidden" id="txCategoryValue" name="category">
+                <div class="field__error" id="errorTxCategory" aria-live="polite"></div>
+              </div>
+              <div class="field">
+                <div class="dropdown js-status-tx-modal" aria-haspopup="listbox" aria-expanded="false">
+                  <button type="button" class="btn btn--white dropdown__button" id="statusBtnTxModal" aria-haspopup="listbox" aria-expanded="false" aria-controls="statusMenuTxModal"><span class="btn__text" data-default-label="Choose status">Choose status</span><svg class="btn__chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                  <ul class="dropdown__menu" id="statusMenuTxModal" role="listbox" aria-label="Choose status">
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Success" aria-selected="false">Success</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Pending" aria-selected="false">Pending</button></li>
+                    <li><button type="button" class="dropdown__option" role="option" data-value="Failed" aria-selected="false">Failed</button></li>
+                  </ul>
+                </div>
+                <input type="hidden" id="txStatusValue" name="status">
+                <div class="field__error" id="errorTxStatus" aria-live="polite"></div>
+              </div>
+            </div>
+            <div class="modal__footer">
+              <button type="button" class="btn btn--white" id="txCancelBtn">Cancel</button>
+              <button type="submit" class="btn btn--white" id="txCreateBtn">Create</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <section class="topbar topbar--docs-select" aria-hidden="true">
+        <div class="docs-header">
+          <div class="docs-header__title">Select document type</div>
+        </div>
+        <div class="docs-types" aria-label="Document type options">
+          <button type="button" class="docs-type" data-type="agreement"><img class="docs-type__icon" src="main/icon-doc-agreement.png" alt="" width="44" height="44"><div class="docs-type__content"><div class="docs-type__title">Agreement</div><div class="docs-type__desc">Contract between two or more parties</div></div></button>
+          <button type="button" class="docs-type" data-type="act"><img class="docs-type__icon" src="main/icon-doc-act.png" alt="" width="44" height="44"><div class="docs-type__content"><div class="docs-type__title">Act</div><div class="docs-type__desc">Document confirming work completion or service provision</div></div></button>
+          <button type="button" class="docs-type" data-type="financial-report"><img class="docs-type__icon" src="main/icon-doc-report.png" alt="" width="44" height="44"><div class="docs-type__content"><div class="docs-type__title">Financial Report</div><div class="docs-type__desc">Summary of income, expenses and financial status</div></div></button>
+          <button type="button" class="docs-type" data-type="reference"><img class="docs-type__icon" src="main/icon-doc-reference.png" alt="" width="44" height="44"><div class="docs-type__content"><div class="docs-type__title">Reference Letter</div><div class="docs-type__desc">Document confirming employment, income or residence</div></div></button>
+          <button type="button" class="docs-type" data-type="invoice"><img class="docs-type__icon" src="main/icon-doc-invoice.png" alt="" width="44" height="44"><div class="docs-type__content"><div class="docs-type__title">Invoice</div><div class="docs-type__desc">Payment request for goods or services provided</div></div></button>
+          <button type="button" class="docs-type" data-type="application"><img class="docs-type__icon" src="main/icon-doc-application.png" alt="" width="44" height="44"><div class="docs-type__content"><div class="docs-type__title">Application</div><div class="docs-type__desc">Formal request or power of attorney document</div></div></button>
+        </div>
+      </section>
+      <section class="topbar topbar--docs-generate" aria-hidden="true">
+        <div class="docs-header">
+          <div class="docs-header__title">Describe your document</div>
+          <button type="button" class="docs-header__back" id="docsBackBtn" aria-label="Back to document types">← Back</button>
+        </div>
+        <div class="docs-suggestions" aria-label="Quick suggestions">
+          <button type="button" class="docs-suggestion" data-suggestion="service">Create a service agreement for web development project worth 500,000₸, duration 3 months</button>
+          <button type="button" class="docs-suggestion" data-suggestion="invoice">Generate an invoice for consulting services provided in November, total amount based on recent transactions</button>
+          <button type="button" class="docs-suggestion" data-suggestion="report">Prepare a financial report summarizing all income and expenses for the current month</button>
+        </div>
+        <div class="docs-generator">
+          <label class="search" aria-label="Describe your document"><img class="search__icon" src="main/icon-describe.png" alt="" width="22" height="22"><textarea class="search__textarea" id="docsDescInput" placeholder="Describe what document you need..." rows="3"></textarea></label>
+          <button type="button" class="btn btn--primary" id="generateDocBtn" aria-label="Generate document"><img class="btn__icon" src="main/icon-generate.png" alt="" width="20" height="20" aria-hidden="true"><span class="btn__text">Generate document</span></button>
+        </div>
+        <div class="docs-status" id="docsStatus" aria-hidden="true" aria-live="polite"></div>
+      </section>
+      <section class="topbar topbar--learn-business" aria-hidden="true">
+        <div class="learn-grid">
+          <article class="learn-card">
+            <h3 class="learn-card__title">What is IP?</h3>
+            <p class="learn-card__content">An Individual Entrepreneur (IP) in Kazakhstan is a legal form of business that allows individuals to conduct commercial activities. IP is suitable for small businesses and self-employed professionals. Registration is simple and requires minimal documentation, making it an attractive option for those starting their business journey.</p>
+            <button type="button" class="learn-card__ask" data-question="What is IP and how does it work in Kazakhstan?">
+              <svg class="learn-card__ask-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span class="learn-card__ask-text">Ask Lorta AI</span>
+            </button>
+          </article>
+          <article class="learn-card">
+            <h3 class="learn-card__title">How to issue an invoice?</h3>
+            <p class="learn-card__content">Invoicing is a crucial part of business operations. In Kazakhstan, invoices must include specific information: your IP or company details, client information, itemized list of goods/services, amounts, VAT (if applicable), and payment terms. You can create invoices manually or use specialized software. Lorta can help you generate professional invoices automatically.</p>
+            <button type="button" class="learn-card__ask" data-question="How do I properly issue an invoice in Kazakhstan?">
+              <svg class="learn-card__ask-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span class="learn-card__ask-text">Ask Lorta AI</span>
+            </button>
+          </article>
+          <article class="learn-card">
+            <h3 class="learn-card__title">Understanding VAT in Kazakhstan</h3>
+            <p class="learn-card__content">Value Added Tax (VAT) in Kazakhstan is currently set at 12%. Not all businesses are required to register for VAT - registration is mandatory when your annual turnover exceeds a certain threshold (currently 30,000 MCI). VAT-registered businesses can reclaim VAT on business expenses, but must submit regular VAT returns and maintain detailed records.</p>
+            <button type="button" class="learn-card__ask" data-question="Explain VAT system in Kazakhstan and when do I need to register?">
+              <svg class="learn-card__ask-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span class="learn-card__ask-text">Ask Lorta AI</span>
+            </button>
+          </article>
+          <article class="learn-card">
+            <h3 class="learn-card__title">Tax reporting deadlines</h3>
+            <p class="learn-card__content">Meeting tax deadlines is essential for avoiding penalties. In Kazakhstan, IP on general taxation system must submit quarterly tax returns by the 15th of the second month following the reporting quarter. Annual tax declarations are due by March 31st of the following year. Individual income tax must be paid monthly, while social contributions have quarterly deadlines.</p>
+            <button type="button" class="learn-card__ask" data-question="What are the tax reporting deadlines for IP in Kazakhstan?">
+              <svg class="learn-card__ask-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span class="learn-card__ask-text">Ask Lorta AI</span>
+            </button>
+          </article>
+          <article class="learn-card">
+            <h3 class="learn-card__title">Expense categories for tax deduction</h3>
+            <p class="learn-card__content">Proper expense categorization is crucial for tax optimization. Business expenses typically include: office rent, utilities, employee salaries, professional services, office supplies, travel costs, marketing, and depreciation. Keep all receipts and invoices as documentation. Not all expenses are fully deductible - entertainment expenses, for example, have limitations. Maintain clear separation between business and personal expenses.</p>
+            <button type="button" class="learn-card__ask" data-question="What business expenses can I deduct from taxes in Kazakhstan?">
+              <svg class="learn-card__ask-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span class="learn-card__ask-text">Ask Lorta AI</span>
+            </button>
+          </article>
+          <article class="learn-card">
+            <h3 class="learn-card__title">Simplified taxation regime</h3>
+            <p class="learn-card__content">The simplified taxation regime in Kazakhstan is designed for small businesses. It offers a flat tax rate of 3% on revenue (or 1% with additional social tax). This regime is available for businesses with annual revenue under 144,000 MCI. It simplifies accounting and reduces administrative burden, but has limitations on the types of activities and prohibits VAT registration.</p>
+            <button type="button" class="learn-card__ask" data-question="Should I choose simplified taxation regime and what are the requirements?">
+              <svg class="learn-card__ask-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span class="learn-card__ask-text">Ask Lorta AI</span>
+            </button>
+          </article>
+          <article class="learn-card">
+            <h3 class="learn-card__title">Hiring employees as IP</h3>
+            <p class="learn-card__content">As an IP, you can hire employees, but this comes with additional responsibilities. You must register as an employer with the State Revenue Committee, make social contributions (3.5% for employee pension), withhold individual income tax (10%), and pay social tax (9.5% of payroll). Employee contracts must comply with Kazakhstan Labor Code. Consider using payroll software to manage these obligations efficiently.</p>
+            <button type="button" class="learn-card__ask" data-question="What are my obligations when hiring employees as an Individual Entrepreneur?">
+              <svg class="learn-card__ask-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span class="learn-card__ask-text">Ask Lorta AI</span>
+            </button>
+          </article>
+          <article class="learn-card">
+            <h3 class="learn-card__title">Business bank account requirements</h3>
+            <p class="learn-card__content">Opening a business bank account is essential for IP operations. While not always legally mandatory, it's highly recommended for separating business and personal finances. Most banks require: IP registration certificate, IIN, identity document, and sometimes proof of address. Compare bank fees, online banking features, and integration options with accounting software before choosing a bank.</p>
+            <button type="button" class="learn-card__ask" data-question="Do I need a business bank account and how do I choose the right bank?">
+              <svg class="learn-card__ask-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span class="learn-card__ask-text">Ask Lorta AI</span>
+            </button>
+          </article>
+          <article class="learn-card">
+            <h3 class="learn-card__title">Digital services for business</h3>
+            <p class="learn-card__content">Kazakhstan government provides several digital services for businesses through the eGov portal. You can submit tax declarations online, track your tax payments, register for VAT, communicate with tax authorities, and access various certificates and documents. The mobile app 'eGov Mobile' offers convenient access to these services. Using digital platforms reduces time spent on bureaucratic procedures significantly.</p>
+            <button type="button" class="learn-card__ask" data-question="What digital government services are available for businesses in Kazakhstan?">
+              <svg class="learn-card__ask-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span class="learn-card__ask-text">Ask Lorta AI</span>
+            </button>
+          </article>
+          <article class="learn-card">
+            <h3 class="learn-card__title">Financial record keeping best practices</h3>
+            <p class="learn-card__content">Proper financial record keeping is crucial for business success and tax compliance. Maintain organized records of all income and expenses with supporting documents. Use accounting software or services like Lorta to automate record keeping. Store documents for at least 5 years as required by law. Regular bookkeeping helps you track business performance, prepare for tax season, and make informed financial decisions. Consider hiring a professional accountant for complex situations.</p>
+            <button type="button" class="learn-card__ask" data-question="How should I organize my financial records and what documents should I keep?">
+              <svg class="learn-card__ask-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
+                <path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span class="learn-card__ask-text">Ask Lorta AI</span>
+            </button>
+          </article>
+        </div>
+      </section>
+      <section class="topbar topbar--ai-chat" aria-hidden="true">
+        <div class="ai-chat-container">
+          <div class="ai-chat-sidebar">
+            <div class="ai-chat-sidebar__header">
+              <h3 class="ai-chat-sidebar__title">Chats</h3>
+              <button type="button" class="btn btn--icon" id="newChatBtn" aria-label="New chat">
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </button>
+            </div>
+            <div class="ai-chat-list" id="aiChatList">
+              <button type="button" class="ai-chat-item is-active" data-chat-id="default">
+                <div class="ai-chat-item__icon">
+                  <svg width="16" height="16" viewBox="0 0 24 24">
+                    <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" fill="none" stroke="currentColor" stroke-width="2"/>
+                  </svg>
+                </div>
+                <div class="ai-chat-item__content">
+                  <div class="ai-chat-item__title">Financial Assistant</div>
+                  <div class="ai-chat-item__preview">How can I help you?</div>
+                </div>
+              </button>
+            </div>
+          </div>
+          <div class="ai-chat-main">
+            <div class="ai-chat-header">
+              <div class="ai-chat-header__info">
+                <div class="ai-chat-header__title">Lorta AI Assistant</div>
+                <div class="ai-chat-header__status">
+                  <span class="ai-chat-status-dot"></span>
+                  <span class="ai-chat-status-text">Ready to help</span>
+                </div>
+              </div>
+              <div class="ai-chat-header__actions">
+                <button type="button" class="btn btn--icon" id="clearChatBtn" aria-label="Clear chat" title="Clear chat">
+                  <svg width="18" height="18" viewBox="0 0 24 24">
+                    <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="ai-chat-content" id="aiChatContent">
+              <div class="ai-chat-welcome">
+                <div class="ai-chat-welcome__icon">
+                  <svg width="48" height="48" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>
+                    <path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                </div>
+                <h3 class="ai-chat-welcome__title">Welcome to Lorta AI Assistant!</h3>
+                <p class="ai-chat-welcome__desc">I can help you analyze your finances, find transactions, create documents, and provide financial insights.</p>
+                <div class="ai-chat-quick-prompts">
+                  <button type="button" class="ai-chat-quick-prompt" data-prompt="analyze">
+                    <svg class="ai-chat-quick-prompt__icon" width="20" height="20" viewBox="0 0 24 24">
+                      <path d="M3 3v18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M18 17l-5-5-4 4-3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <div class="ai-chat-quick-prompt__content">
+                      <div class="ai-chat-quick-prompt__title">Analyze Spending</div>
+                      <div class="ai-chat-quick-prompt__desc">Get insights on your expenses</div>
+                    </div>
+                  </button>
+                  <button type="button" class="ai-chat-quick-prompt" data-prompt="find">
+                    <svg class="ai-chat-quick-prompt__icon" width="20" height="20" viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="8" fill="none" stroke="currentColor" stroke-width="2"/>
+                      <path d="M21 21l-4.35-4.35" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <div class="ai-chat-quick-prompt__content">
+                      <div class="ai-chat-quick-prompt__title">Find Transaction</div>
+                      <div class="ai-chat-quick-prompt__desc">Search through your history</div>
+                    </div>
+                  </button>
+                  <button type="button" class="ai-chat-quick-prompt" data-prompt="forecast">
+                    <svg class="ai-chat-quick-prompt__icon" width="20" height="20" viewBox="0 0 24 24">
+                      <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <div class="ai-chat-quick-prompt__content">
+                      <div class="ai-chat-quick-prompt__title">Forecast Budget</div>
+                      <div class="ai-chat-quick-prompt__desc">Predict future expenses</div>
+                    </div>
+                  </button>
+                  <button type="button" class="ai-chat-quick-prompt" data-prompt="tips">
+                    <svg class="ai-chat-quick-prompt__icon" width="20" height="20" viewBox="0 0 24 24">
+                      <path d="M12 2a7 7 0 014 12.93V17a1 1 0 01-1 1h-2v2h-2v-2h-2a1 1 0 01-1-1v-2.07A7 7 0 0112 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M9 21h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <div class="ai-chat-quick-prompt__content">
+                      <div class="ai-chat-quick-prompt__title">Saving Tips</div>
+                      <div class="ai-chat-quick-prompt__desc">Get personalized advice</div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="ai-chat-input-area">
+              <div class="ai-chat-typing" id="aiChatTyping" aria-hidden="true">
+                <span class="ai-chat-typing__dot"></span>
+                <span class="ai-chat-typing__dot"></span>
+                <span class="ai-chat-typing__dot"></span>
+              </div>
+              <form class="ai-chat-input-form" id="aiChatForm">
+                <textarea class="ai-chat-input" id="aiChatInput" placeholder="Ask me anything about your finances..." rows="1" aria-label="Chat message"></textarea>
+                <button type="submit" class="ai-chat-send-btn" id="aiChatSendBtn" aria-label="Send message">
+                  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="topbar topbar--scan-receipt" aria-hidden="true">
+        <div class="scan-header">
+          <div class="scan-header__title">Scan Receipt</div>
+          <div class="scan-header__desc">Upload a receipt image to automatically extract transaction data</div>
+        </div>
+        <div class="scan-upload-area" id="scanUploadArea">
+          <input type="file" id="scanFileInput" accept="image/*" hidden>
+          <div class="scan-upload-prompt">
+            <svg class="scan-upload-icon" width="48" height="48" viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="scan-upload-text">Click to upload or drag and drop</div>
+            <div class="scan-upload-hint">PNG, JPG up to 10MB</div>
+          </div>
+          <div class="scan-preview" id="scanPreview" aria-hidden="true">
+            <img class="scan-preview__image" id="scanPreviewImage" alt="Receipt preview">
+            <button type="button" class="scan-preview__remove" id="scanRemoveBtn" aria-label="Remove image">
+              <svg width="18" height="18" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="scan-actions">
+          <button type="button" class="btn btn--white" id="scanUploadBtn">Upload Image</button>
+          <button type="button" class="btn btn--primary" id="scanProcessBtn" disabled>Process Receipt</button>
+        </div>
+        <div class="scan-status" id="scanStatus" aria-hidden="true"></div>
+        <div class="scan-results" id="scanResults" aria-hidden="true">
+          <div class="scan-results__header">
+            <div class="scan-results__title">Extracted Data</div>
+            <button type="button" class="btn btn--white btn--icon" id="scanEditBtn" aria-label="Edit data">
+              <svg width="16" height="16" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <div class="scan-data-grid" id="scanDataGrid"></div>
+          <button type="button" class="btn btn--primary" id="scanAddTransactionBtn">Add to Transactions</button>
+        </div>
+      </section>
+      <section class="topbar topbar--settings" aria-hidden="true">
+        <div class="settings-container">
+          <div class="settings-section">
+            <div class="settings-section__header">
+              <div class="settings-section__title">Data & Privacy</div>
+              <div class="settings-section__desc">Manage your data</div>
+            </div>
+            <div class="settings-item">
+              <button type="button" class="btn btn--white" id="settingsExportBtn">
+                <svg class="btn__icon" width="16" height="16" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Export All Data
+              </button>
+            </div>
+            <div class="settings-item">
+              <button type="button" class="btn btn--white" id="settingsClearBtn">Clear Cache</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="topbar topbar--help" aria-hidden="true">
+        <div class="help-container">
+          <div class="help-header">
+            <div class="help-header__title">Help Center</div>
+            <div class="help-header__desc">Find answers and get support</div>
+          </div>
+          <div class="help-sections">
+            <div class="help-category">
+              <div class="help-category__title">Getting Started</div>
+              <div class="help-articles">
+                <button type="button" class="help-article" data-article="overview">
+                  <svg class="help-article__icon" width="20" height="20" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <div class="help-article__content">
+                    <div class="help-article__title">Getting Started with Lorta</div>
+                    <div class="help-article__desc">Learn the basics of using Lorta</div>
+                  </div>
+                </button>
+                <button type="button" class="help-article" data-article="transactions">
+                  <svg class="help-article__icon" width="20" height="20" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2M9 1h6v3H9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  <div class="help-article__content">
+                    <div class="help-article__title">Managing Transactions</div>
+                    <div class="help-article__desc">How to add, edit, and track transactions</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+            <div class="help-category">
+              <div class="help-category__title">Features</div>
+              <div class="help-articles">
+                <button type="button" class="help-article" data-article="ai">
+                  <svg class="help-article__icon" width="20" height="20" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  <div class="help-article__content">
+                    <div class="help-article__title">Using Lorta AI Chat</div>
+                    <div class="help-article__desc">Get insights from AI assistant</div>
+                  </div>
+                </button>
+                <button type="button" class="help-article" data-article="documents">
+                  <svg class="help-article__icon" width="20" height="20" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  <div class="help-article__content">
+                    <div class="help-article__title">Document Generation</div>
+                    <div class="help-article__desc">Create invoices, reports, and more</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+            <div class="help-category">
+              <div class="help-category__title">Support</div>
+              <div class="help-contact-cards">
+                <div class="help-contact-card">
+                  <svg class="help-contact-card__icon" width="24" height="24" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M22 6l-10 7L2 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  <div class="help-contact-card__title">Email Support</div>
+                  <div class="help-contact-card__text">support@lorta.kz</div>
+                  <a href="mailto:support@lorta.kz" class="help-contact-card__link">Send Email</a>
+                </div>
+                <div class="help-contact-card">
+                  <svg class="help-contact-card__icon" width="24" height="24" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                  <div class="help-contact-card__title">Live Chat</div>
+                  <div class="help-contact-card__text">Available 24/7</div>
+                  <button type="button" class="help-contact-card__link" id="helpChatBtn">Start Chat</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!-- index.html -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lorta — Smart financial assistant</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="page-wrap">
+    <main class="panel" aria-label="Hero section with video background">
+      <div class="panel-bg" aria-hidden="true">
+        <video class="panel-bg__video" src="index/hero-background.mp4" autoplay muted loop playsinline preload="auto" poster="index/hero-background-poster.png"></video>
+      </div>
+
+      <header class="topbar container">
+        <a class="brand" href="index.html" aria-label="Lorta">
+          <img src="index/logo.png" alt="Lorta logo" width="34" height="34" />
+          <span class="brand-name">Lorta</span>
+        </a>
+
+        <nav class="nav">
+          <div class="nav-actions">
+            <a class="btn btn-outline btn--gs" href="#" id="getStartedBtn">Get started</a>
+          </div>
+        </nav>
+      </header>
+
+      <section class="hero container">
+        <h1 class="hero-title">
+          Lorta — Smart financial assistant<br />
+          for your business
+        </h1>
+
+        <p class="hero-subtitle">
+          Manage your finances easily, without the hassle<br class="br-lg"/>
+          of accounting.
+        </p>
+
+        <a class="btn btn-outline btn--gs" href="#" id="getStartedBtnHero">Get started</a>
+      </section>
+    </main>
+
+    <section class="twin-grid" aria-label="Highlights">
+      <div class="twin-card twin-card--1" role="img" aria-label="Highlight image"></div>
+      <div class="twin-card twin-card--2" role="img" aria-label="Highlight image"></div>
+    </section>
+
+    <section class="bridge-titles" aria-labelledby="bridge-title">
+      <h2 id="bridge-title" class="madefor__title">Optimize your accounting</h2>
+      <p class="bridge-subtitle split-subtitle">Predict your budget and make confident financial decisions with AI</p>
+    </section>
+
+    <section class="panel panel--narrow panel--split panel--automated-accounting" aria-labelledby="split-title-1">
+      <div class="split-area">
+        <div class="split-head container">
+          <h2 id="split-title-1" class="split-title">Automated accounting</h2>
+          <p class="split-subtitle">Automated accounting of income and expenses with intelligent categorization</p>
+        </div>
+      </div>
+
+      <div class="panel-media" aria-hidden="true">
+        <div class="panel-media__mini" role="img" aria-label="Dashboard preview with analytics and charts"></div>
+      </div>
+    </section>
+
+    <section class="panel panel--narrow panel--split panel--document-creation" aria-labelledby="split-title-2">
+      <div class="split-area">
+        <div class="split-head container">
+          <h2 id="split-title-2" class="split-title">Document creation with AI</h2>
+          <p class="split-subtitle">Describe the task, AI will create the required document</p>
+        </div>
+      </div>
+
+      <div class="panel-media" aria-hidden="true">
+        <div class="panel-media__mini" role="img" aria-label="Dashboard preview with analytics and charts"></div>
+      </div>
+    </section>
+
+    <section class="panel panel--narrow panel--split panel--business-learning" aria-labelledby="split-title-3">
+      <div class="split-area">
+        <div class="split-head container">
+          <h2 id="split-title-3" class="split-title">Learn business</h2>
+          <p class="split-subtitle">Useful cards and videos about business, taxes and documents, with the ability to ask the AI a question</p>
+        </div>
+      </div>
+
+      <div class="panel-media" aria-hidden="true">
+        <div class="panel-media__mini" role="img" aria-label="Dashboard preview with analytics and charts"></div>
+      </div>
+    </section>
+
+    <section class="madefor container" aria-labelledby="madefor-title">
+      <h2 id="madefor-title" class="madefor__title">Lorta is made for:</h2>
+
+      <section class="feature feature--gap-lg">
+        <div class="feature__text">
+          <h3 class="feature__heading">Individual entrepreneurs</h3>
+          <p class="feature__desc">Solution for running a personal business: accounting of income and expenses, generation of documents and financial analysis without complex programs.</p>
+        </div>
+        <div class="feature__media">
+          <img class="img img--landscape-a" src="index/entrepreneurs-illustration.png" alt="Briefcase and person illustration" width="860" height="720" />
+        </div>
+      </section>
+
+      <section class="feature feature--reverse">
+        <div class="feature__text">
+          <h3 class="feature__heading">Small companies (up to 20 employees)</h3>
+          <p class="feature__desc">Tools for teams: control cash flows, automate reports and collaborate on documents in one place.</p>
+        </div>
+        <div class="feature__media">
+          <img class="img img--landscape-b" src="index/small-companies-illustration.png" alt="Team collaborating illustration" width="1000" height="640" />
+        </div>
+      </section>
+
+      <section class="feature">
+        <div class="feature__text">
+          <h3 class="feature__heading">Freelancers and self-employed professionals</h3>
+          <p class="feature__desc">A convenient way to record orders, manage payments and quickly prepare invoices and reports for clients.</p>
+        </div>
+        <div class="feature__media">
+          <img class="img img--portrait" src="index/freelancers-illustration.png" alt="Two freelancers exchanging letters illustration" width="840" height="1040" />
+        </div>
+      </section>
+
+      <section class="feature feature--reverse feature--gap-lg">
+        <div class="feature__text">
+          <h3 class="feature__heading">Startups that value financial control</h3>
+          <p class="feature__desc">Assistance in budget planning, cost analysis and income forecasting for confident business growth.</p>
+        </div>
+        <div class="feature__media">
+          <img class="img img--landscape-b" src="index/startups-illustration.png" alt="Charts and planning illustration" width="1000" height="640" />
+        </div>
+      </section>
+    </section>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const SUPABASE_URL = 'https://rywipxgzsqevqjnhxnbs.supabase.co'; 
+    const SUPABASE_ANON_KEY = 'sb_publishable_ranVINiGPFxq3f1doLxFFA_s1x2MKcB'; 
+    
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    async function handleGetStarted(e) {
+      e.preventDefault();
+      
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (session) {
+        window.location.href = 'main.html';
+      } else {
+        window.location.href = 'register.html';
+      }
+    }
+
+    document.getElementById('getStartedBtn').addEventListener('click', handleGetStarted);
+    document.getElementById('getStartedBtnHero').addEventListener('click', handleGetStarted);
+  </script>
+</body>
+</html>

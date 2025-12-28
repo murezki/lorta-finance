@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lorta — Sign In</title>
+  <link rel="stylesheet" href="styles2.css">
+  <style>
+    .auth-page {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--page-bg);
+      padding: 20px;
+    }
+    .auth-container {
+      width: 100%;
+      max-width: 440px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 40px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
+    }
+    .auth-header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .auth-brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 24px;
+      text-decoration: none;
+      color: inherit;
+    }
+    .auth-brand img {
+      width: 40px;
+      height: 40px;
+    }
+    .auth-brand-name {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+    .auth-title {
+      font-size: 26px;
+      font-weight: 700;
+      color: #303030;
+      margin: 0 0 8px;
+    }
+    .auth-subtitle {
+      font-size: 14px;
+      font-weight: 600;
+      color: #8A8A8A;
+      margin: 0;
+    }
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .form-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #303030;
+    }
+    .form-input {
+      border: 1px solid var(--border);
+      background: #FAFAFA;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #303030;
+      font-family: "Gilroy", -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      outline: none;
+      transition: all 140ms ease;
+    }
+    .form-input:focus {
+      border-color: var(--accent);
+      background: #fff;
+    }
+    .form-input::placeholder {
+      color: #8A8A8A;
+    }
+    .form-error {
+      font-size: 12px;
+      color: #E7413B;
+      min-height: 16px;
+      margin-top: -8px;
+    }
+    .form-field.has-error .form-input {
+      border-color: #E7413B;
+      background: #FFF5F5;
+    }
+    .form-extras {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: -8px;
+    }
+    .remember-me {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #8A8A8A;
+    }
+    .remember-me input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+    .forgot-password {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .forgot-password:hover {
+      text-decoration: underline;
+    }
+    .auth-submit {
+      margin-top: 8px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #303030;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 140ms ease;
+      font-family: "Gilroy", -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    }
+    .auth-submit:hover {
+      background: #C382F8;
+      border-color: #C382F8;
+      transform: translateY(-1px);
+    }
+    .auth-submit:active {
+      transform: translateY(0);
+    }
+    .auth-submit:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .auth-divider {
+      text-align: center;
+      margin: 24px 0;
+      position: relative;
+    }
+    .auth-divider::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: var(--border);
+    }
+    .auth-divider span {
+      position: relative;
+      background: #fff;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #8A8A8A;
+    }
+    .auth-switch {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: #8A8A8A;
+    }
+    .auth-switch a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .auth-switch a:hover {
+      text-decoration: underline;
+    }
+    .auth-loading {
+      display: none;
+      text-align: center;
+      padding: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #8A8A8A;
+    }
+    .auth-loading.show {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-container">
+      <div class="auth-header">
+        <a href="index.html" class="auth-brand">
+          <img src="main/logo-lorta.png" alt="Lorta logo">
+          <span class="auth-brand-name">Lorta</span>
+        </a>
+        <h1 class="auth-title">Welcome back</h1>
+        <p class="auth-subtitle">Sign in to continue to your dashboard</p>
+      </div>
+
+      <form class="auth-form" id="loginForm">
+        <div class="form-field">
+          <label class="form-label" for="email">Email Address</label>
+          <input 
+            type="email" 
+            id="email" 
+            class="form-input" 
+            placeholder="john@example.com"
+            required
+            autocomplete="email"
+          >
+          <div class="form-error" id="emailError"></div>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="password">Password</label>
+          <input 
+            type="password" 
+            id="password" 
+            class="form-input" 
+            placeholder="••••••••"
+            required
+            autocomplete="current-password"
+          >
+          <div class="form-error" id="passwordError"></div>
+        </div>
+
+        <div class="form-extras">
+          <label class="remember-me">
+            <input type="checkbox" id="rememberMe">
+            <span>Remember me</span>
+          </label>
+          <a href="#" class="forgot-password" id="forgotPassword">Forgot password?</a>
+        </div>
+
+        <button type="submit" class="auth-submit" id="submitBtn">
+          Sign In
+        </button>
+      </form>
+
+      <div class="auth-loading" id="loadingState">
+        Signing you in...
+      </div>
+
+      <div class="auth-divider">
+        <span>or</span>
+      </div>
+
+      <div class="auth-switch">
+        Don't have an account? <a href="register.html">Create one</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // Initialize Supabase client
+    const SUPABASE_URL = 'https://rywipxgzsqevqjnhxnbs.supabase.co'; 
+    const SUPABASE_ANON_KEY = 'sb_publishable_ranVINiGPFxq3f1doLxFFA_s1x2MKcB'; 
+    
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Check if already logged in
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        window.location.href = 'main.html';
+      }
+    })();
+
+    const form = document.getElementById('loginForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const loadingState = document.getElementById('loadingState');
+    const formElement = document.querySelector('.auth-form');
+    const forgotPasswordLink = document.getElementById('forgotPassword');
+
+    // Clear error
+    const clearError = (fieldId) => {
+      const errorEl = document.getElementById(`${fieldId}Error`);
+      const field = document.getElementById(fieldId);
+      if (errorEl) errorEl.textContent = '';
+      if (field) field.closest('.form-field').classList.remove('has-error');
+    };
+
+    // Show error
+    const showError = (fieldId, message) => {
+      const errorEl = document.getElementById(`${fieldId}Error`);
+      const field = document.getElementById(fieldId);
+      if (errorEl) errorEl.textContent = message;
+      if (field) field.closest('.form-field').classList.add('has-error');
+    };
+
+    // Clear all errors on input
+    ['email', 'password'].forEach(id => {
+      document.getElementById(id)?.addEventListener('input', () => clearError(id));
+    });
+
+    // Forgot password handler
+    forgotPasswordLink.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim();
+      
+      if (!email) {
+        showError('email', 'Please enter your email address');
+        return;
+      }
+
+      try {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin + '/reset-password.html',
+        });
+
+        if (error) throw error;
+
+        alert('Password reset email sent! Please check your inbox.');
+      } catch (error) {
+        console.error('Password reset error:', error);
+        alert('Failed to send password reset email. Please try again.');
+      }
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      // Clear previous errors
+      ['email', 'password'].forEach(clearError);
+
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+
+      // Validation
+      let hasError = false;
+
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showError('email', 'Please enter a valid email address');
+        hasError = true;
+      }
+
+      if (!password) {
+        showError('password', 'Please enter your password');
+        hasError = true;
+      }
+
+      if (hasError) return;
+
+      // Show loading
+      submitBtn.disabled = true;
+      formElement.style.display = 'none';
+      loadingState.classList.add('show');
+
+      try {
+        // Sign in with Supabase
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: email,
+          password: password,
+        });
+
+        if (error) throw error;
+
+        // Success - redirect to main
+        window.location.href = 'main.html';
+      } catch (error) {
+        console.error('Login error:', error);
+        
+        // Show error
+        formElement.style.display = 'flex';
+        loadingState.classList.remove('show');
+        submitBtn.disabled = false;
+
+        if (error.message.includes('Invalid login credentials')) {
+          showError('password', 'Invalid email or password');
+        } else if (error.message.includes('Email not confirmed')) {
+          showError('email', 'Please confirm your email before signing in');
+        } else {
+          showError('password', 'Sign in failed. Please try again.');
+        }
+      }
+    });
+  </script>
+</body>
+</html>
