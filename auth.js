@@ -1,314 +1,311 @@
-const SUPABASE_CONFIG = {
-  url: 'https://rywipxgzsqevqjnhxnbs.supabase.co',
-  anonKey: 'sb_publishable_ranVINiGPFxq3f1doLxFFA_s1x2MKcB'
-};
+// auth.js 
+const SUPABASE_URL = 'https://rywipxgzsqevqjnhxnbs.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5d2lweGd6c3FldnFqbmh4bmJzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY4NTcxMTMsImV4cCI6MjA4MjQzMzExM30.Z-EH9klib7Sq_5F3knlKqLY5OqACerOWRnIqt2N9A3w';
+window.SUPABASE_ANON_KEY = SUPABASE_ANON_KEY; 
 
-// Initialize Supabase client
-const supabase = window.supabase.createClient(
-  SUPABASE_CONFIG.url,
-  SUPABASE_CONFIG.anonKey
-);
+const { createClient } = window.supabase;
+const supabaseAuthClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// Auth state management
-class AuthManager {
-  constructor() {
-    this.currentUser = null;
-    this.currentSession = null;
-  }
-
-  // Initialize auth and check session
+const authManager = {
+  currentUser: null,
+  
   async init() {
-    const { data: { session } } = await supabase.auth.getSession();
-    this.currentSession = session;
-    this.currentUser = session?.user || null;
-    
-    // Listen for auth changes
-    supabase.auth.onAuthStateChange((event, session) => {
-      this.currentSession = session;
-      this.currentUser = session?.user || null;
+    console.log('🔧 Initializing authManager...');
+    try {
+      const { data: { session }, error } = await supabaseAuthClient.auth.getSession();
       
-      if (event === 'SIGNED_OUT') {
-        // Clear local data and redirect to index
-        this.clearUserData();
-        window.location.href = 'index.html';
+      if (error) {
+        console.error('❌ Session error:', error);
+        this.currentUser = null;
+        return false;
       }
-    });
-
-    return this.currentUser;
-  }
-
-  // Check if user is authenticated
+      
+      if (session && session.user) {
+        this.currentUser = session.user;
+        console.log('✅ User authenticated:', this.currentUser.email);
+        this.updateUserDisplay();
+        return true;
+      }
+      
+      console.log('⚠️ No active session');
+      this.currentUser = null;
+      return false;
+    } catch (error) {
+      console.error('❌ Auth init error:', error);
+      this.currentUser = null;
+      return false;
+    }
+  },
+  
   isAuthenticated() {
-    return !!this.currentUser;
-  }
-
-  // Get current user
-  getUser() {
+    return this.currentUser !== null;
+  },
+  
+  getCurrentUser() {
     return this.currentUser;
-  }
-
-  // Get user ID
-  getUserId() {
-    return this.currentUser?.id || null;
-  }
-
-  // Get user email
-  getUserEmail() {
-    return this.currentUser?.email || null;
-  }
-
-  // Get user metadata
-  getUserMetadata() {
-    return this.currentUser?.user_metadata || {};
-  }
-
-  // Sign out
+  },
+  
   async signOut() {
     try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      
-      this.clearUserData();
+      await supabaseAuthClient.auth.signOut();
+      this.currentUser = null;
       window.location.href = 'index.html';
     } catch (error) {
       console.error('Sign out error:', error);
-      throw error;
     }
-  }
-
-  // Require authentication (redirect to login if not authenticated)
-  async requireAuth() {
-    const user = await this.init();
-    if (!user) {
-      window.location.href = 'login.html';
+  },
+  
+  updateUserDisplay() {
+    if (!this.currentUser) return;
+    
+    const userName = this.currentUser.user_metadata?.full_name || 
+                     this.currentUser.email?.split('@')[0] || 
+                     'User';
+    const userEmail = this.currentUser.email || '';
+    
+    const userNameEl = document.querySelector('.user__name');
+    if (userNameEl) {
+      userNameEl.textContent = userName;
+    }
+    
+    const userMailEl = document.querySelector('.user__mail');
+    if (userMailEl) {
+      userMailEl.textContent = userEmail;
+    }
+    
+    const userAvatar = document.querySelector('.user__avatar');
+    if (userAvatar) {
+      const initials = userName
+        .split(' ')
+        .map(n => n[0])
+        .join('')
+        .toUpperCase()
+        .slice(0, 2);
+      
+      userAvatar.innerHTML = '';
+      userAvatar.textContent = initials;
+      userAvatar.className = 'user__avatar user__avatar--initials';
+    }
+    
+    console.log('✅ User display updated:', userName, userEmail);
+  },
+  
+  async deleteAccount() {
+    if (!this.currentUser) {
+      console.error('❌ No user to delete');
       return false;
     }
-    return true;
-  }
-
-  // Clear user data from local storage
-  clearUserData() {
-    // Clear any cached user data
-    localStorage.removeItem('lorta_user_cache');
-  }
-
-  // Update user profile
-  async updateProfile(updates) {
+    
     try {
-      const { data, error } = await supabase.auth.updateUser({
-        data: updates
-      });
-
-      if (error) throw error;
-      return data;
-    } catch (error) {
-      console.error('Profile update error:', error);
-      throw error;
-    }
-  }
-
-  // Change password
-  async changePassword(newPassword) {
-    try {
-      const { data, error } = await supabase.auth.updateUser({
-        password: newPassword
-      });
-
-      if (error) throw error;
-      return data;
-    } catch (error) {
-      console.error('Password change error:', error);
-      throw error;
-    }
-  }
-}
-
-// Database operations
-class DatabaseManager {
-  // Save transactions for current user
-  async saveTransactions(transactions) {
-    const userId = authManager.getUserId();
-    if (!userId) throw new Error('User not authenticated');
-
-    try {
-      // First, delete existing transactions for this user
-      await supabase
-        .from('transactions')
+      const userId = this.currentUser.id;
+      
+      const { error: dataError } = await supabaseAuthClient
+        .from('user_data')
         .delete()
         .eq('user_id', userId);
-
-      // Then insert new transactions
-      if (transactions && transactions.length > 0) {
-        const { data, error } = await supabase
-          .from('transactions')
-          .insert(
-            transactions.map(tx => ({
-              user_id: userId,
-              activity: tx.activity,
-              transaction_id: tx.id,
-              date: tx.date,
-              price: tx.price,
-              time: tx.time,
-              category: tx.category,
-              status: tx.status
-            }))
-          );
-
-        if (error) throw error;
-        return data;
+      
+      if (dataError) {
+        console.error('❌ Error deleting user data:', dataError);
       }
-    } catch (error) {
-      console.error('Save transactions error:', error);
-      throw error;
-    }
-  }
-
-  // Load transactions for current user
-  async loadTransactions() {
-    const userId = authManager.getUserId();
-    if (!userId) throw new Error('User not authenticated');
-
-    try {
-      const { data, error } = await supabase
-        .from('transactions')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-
-      // Convert back to app format
-      return (data || []).map(tx => ({
-        activity: tx.activity,
-        id: tx.transaction_id,
-        date: tx.date,
-        price: tx.price,
-        time: tx.time,
-        category: tx.category,
-        status: tx.status
-      }));
-    } catch (error) {
-      console.error('Load transactions error:', error);
-      throw error;
-    }
-  }
-
-  // Save bills for current user
-  async saveBills(bills) {
-    const userId = authManager.getUserId();
-    if (!userId) throw new Error('User not authenticated');
-
-    try {
-      // First, delete existing bills for this user
-      await supabase
-        .from('bills')
-        .delete()
-        .eq('user_id', userId);
-
-      // Then insert new bills
-      if (bills && bills.length > 0) {
-        const { data, error } = await supabase
-          .from('bills')
-          .insert(
-            bills.map(bill => ({
-              user_id: userId,
-              activity: bill.activity,
-              bill_id: bill.id,
-              date: bill.date,
-              price: bill.price,
-              time: bill.time,
-              category: bill.category,
-              status: bill.status
-            }))
-          );
-
-        if (error) throw error;
-        return data;
+      
+      const { error: deleteError } = await supabaseAuthClient.rpc('delete_user');
+      
+      if (deleteError) {
+        console.error('❌ Error deleting account:', deleteError);
+        throw deleteError;
       }
+      
+      await supabaseAuthClient.auth.signOut();
+      this.currentUser = null;
+      
+      console.log('✅ Account deleted successfully');
+      return true;
     } catch (error) {
-      console.error('Save bills error:', error);
-      throw error;
+      console.error('❌ Delete account error:', error);
+      
+      try {
+        await supabaseAuthClient.auth.admin.deleteUser(this.currentUser.id);
+        await supabaseAuthClient.auth.signOut();
+        this.currentUser = null;
+        return true;
+      } catch (fallbackError) {
+        console.error('❌ Fallback delete also failed:', fallbackError);
+        return false;
+      }
     }
   }
+};
 
-  // Load bills for current user
-  async loadBills() {
-    const userId = authManager.getUserId();
-    if (!userId) throw new Error('User not authenticated');
-
-    try {
-      const { data, error } = await supabase
-        .from('bills')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-
-      // Convert back to app format
-      return (data || []).map(bill => ({
-        activity: bill.activity,
-        id: bill.bill_id,
-        date: bill.date,
-        price: bill.price,
-        time: bill.time,
-        category: bill.category,
-        status: bill.status
-      }));
-    } catch (error) {
-      console.error('Load bills error:', error);
-      throw error;
+const dbManager = {
+  async ensureUserDataExists() {
+    if (!authManager.isAuthenticated()) {
+      return false;
     }
-  }
-
-  // Save user preferences
-  async savePreferences(preferences) {
-    const userId = authManager.getUserId();
-    if (!userId) throw new Error('User not authenticated');
-
+    
+    const userId = authManager.currentUser.id;
+    
     try {
-      const { data, error } = await supabase
-        .from('user_preferences')
-        .upsert({
-          user_id: userId,
-          preferences: preferences,
-          updated_at: new Date().toISOString()
-        });
-
-      if (error) throw error;
-      return data;
-    } catch (error) {
-      console.error('Save preferences error:', error);
-      throw error;
-    }
-  }
-
-  // Load user preferences
-  async loadPreferences() {
-    const userId = authManager.getUserId();
-    if (!userId) throw new Error('User not authenticated');
-
-    try {
-      const { data, error } = await supabase
-        .from('user_preferences')
-        .select('preferences')
+      const { data, error } = await supabaseAuthClient
+        .from('user_data')
+        .select('id')
         .eq('user_id', userId)
         .single();
-
-      if (error && error.code !== 'PGRST116') throw error; // PGRST116 = no rows
-      return data?.preferences || {};
+      
+      if (error && error.code === 'PGRST116') {
+        const { error: insertError } = await supabaseAuthClient
+          .from('user_data')
+          .insert({
+            user_id: userId,
+            transactions: [],
+            bills: [],
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          });
+        
+        if (insertError) {
+          console.error('❌ Failed to create initial user_data:', insertError);
+          return false;
+        }
+        
+        console.log('✅ Created initial user_data record');
+        return true;
+      }
+      
+      if (error) {
+        console.error('❌ Error checking user_data:', error);
+        return false;
+      }
+      
+      return true;
     } catch (error) {
-      console.error('Load preferences error:', error);
-      return {};
+      console.error('❌ ensureUserDataExists error:', error);
+      return false;
+    }
+  },
+  
+  async saveTransactions(transactions) {
+    if (!authManager.isAuthenticated()) {
+      console.warn('⚠️ Not authenticated, skipping save');
+      return;
+    }
+    
+    const userId = authManager.currentUser.id;
+    
+    try {
+      await this.ensureUserDataExists();
+      
+      const { error } = await supabaseAuthClient
+        .from('user_data')
+        .update({
+          transactions: transactions,
+          updated_at: new Date().toISOString()
+        })
+        .eq('user_id', userId);
+      
+      if (error) {
+        console.error('❌ Save transactions error:', error);
+        throw error;
+      }
+      
+      console.log('✅ Transactions saved');
+    } catch (error) {
+      console.error('❌ saveTransactions error:', error);
+    }
+  },
+  
+  async saveBills(bills) {
+    if (!authManager.isAuthenticated()) {
+      console.warn('⚠️ Not authenticated, skipping save');
+      return;
+    }
+    
+    const userId = authManager.currentUser.id;
+    
+    try {
+      await this.ensureUserDataExists();
+      
+      const { error } = await supabaseAuthClient
+        .from('user_data')
+        .update({
+          bills: bills,
+          updated_at: new Date().toISOString()
+        })
+        .eq('user_id', userId);
+      
+      if (error) {
+        console.error('❌ Save bills error:', error);
+        throw error;
+      }
+      
+      console.log('✅ Bills saved');
+    } catch (error) {
+      console.error('❌ saveBills error:', error);
+    }
+  },
+  
+  async loadTransactions() {
+    if (!authManager.isAuthenticated()) {
+      return [];
+    }
+    
+    const userId = authManager.currentUser.id;
+    
+    try {
+      await this.ensureUserDataExists();
+      
+      const { data, error } = await supabaseAuthClient
+        .from('user_data')
+        .select('transactions')
+        .eq('user_id', userId)
+        .single();
+      
+      if (error) {
+        if (error.code === 'PGRST116') {
+          console.log('ℹ️ No transactions data yet');
+          return [];
+        }
+        throw error;
+      }
+      
+      console.log('✅ Loaded transactions:', data?.transactions?.length || 0);
+      return data?.transactions || [];
+    } catch (error) {
+      console.error('❌ Load transactions error:', error);
+      return [];
+    }
+  },
+  
+  async loadBills() {
+    if (!authManager.isAuthenticated()) {
+      return [];
+    }
+    
+    const userId = authManager.currentUser.id;
+    
+    try {
+      await this.ensureUserDataExists();
+      
+      const { data, error } = await supabaseAuthClient
+        .from('user_data')
+        .select('bills')
+        .eq('user_id', userId)
+        .single();
+      
+      if (error) {
+        if (error.code === 'PGRST116') {
+          console.log('ℹ️ No bills data yet');
+          return [];
+        }
+        throw error;
+      }
+      
+      console.log('✅ Loaded bills:', data?.bills?.length || 0);
+      return data?.bills || [];
+    } catch (error) {
+      console.error('❌ Load bills error:', error);
+      return [];
     }
   }
-}
+};
 
-// Create global instances
-const authManager = new AuthManager();
-const dbManager = new DatabaseManager();
-
-// Export for use in other scripts
-window.authManager = authManager;
-window.dbManager = dbManager;
-window.supabase = window.supabase || supabase;
+console.log('✅ auth.js loaded successfully');

@@ -1,15 +1,33 @@
 // script.js
 document.addEventListener('DOMContentLoaded', async () => {  
+  console.log('🔍 Script.js loaded');
+  console.log('🔍 authManager exists?', typeof authManager !== 'undefined');
   
   try {
-    await authManager.init();
+    if (typeof authManager === 'undefined') {
+      console.error('❌ authManager is not defined! auth.js may not be loaded');
+      alert('Auth system not loaded. Check console for errors.');
+      return;
+    }
     
-    if (!authManager.isAuthenticated()) {
+    console.log('🔍 Calling authManager.init()...');
+    await authManager.init();
+    console.log('✅ authManager.init() complete');
+    
+    console.log('🔍 Checking isAuthenticated()...');
+    const isAuth = authManager.isAuthenticated();
+    console.log('🔍 isAuthenticated returned:', isAuth);
+    
+    if (!isAuth) {
+      console.log('❌ User not authenticated, redirecting to index.html');
       window.location.href = 'index.html';
       return;
     }
+    
+    console.log('✅ User is authenticated, continuing...');
   } catch (error) {
-    console.error('Auth error:', error);
+    console.error('❌ Auth error:', error);
+    alert(`Auth error: ${error.message}`);
     window.location.href = 'index.html';
     return;
   }
@@ -141,11 +159,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     return 'expected';
   };
 
-  const fmtKzt = (n, { abs = false } = {}) => {
-    const val = Number(n) || 0, v = abs ? Math.abs(val) : val;
-    const sign = !abs && v < 0 ? '-' : '';
-    return `${sign}${Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 0 })}₸`;
-  };
+const fmtKzt = (n, { abs = false } = {}) => {
+  const val = Number(n) || 0, v = abs ? Math.abs(val) : val;
+  const sign = !abs && v < 0 ? '-' : '';
+  return `${sign}${Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 0 })}₸`;
+};
+
 
   const getRangeLabelPrefix = rangeKey => {
     const k = String(rangeKey || '').toLowerCase();
@@ -205,14 +224,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     const items = [];
     for (const row of $$('.transaction-row', listEl || document.createElement('div'))) {
       if (isRowHidden(row)) continue;
+      
+      const activity = ($('.cell--activity', row)?.textContent || '').trim();
+      const id = ($('.cell--id', row)?.textContent || '').trim();
       const dateText = ($('.cell--date', row)?.textContent || '').trim();
       const priceText = ($('.cell--price', row)?.textContent || '').trim();
-      const activity = ($('.cell--activity', row)?.textContent || '').trim();
+      const time = ($('.cell--time', row)?.textContent || '').trim();
+      const category = ($('.cell--category', row)?.textContent || '').trim();
+      const status = ($('.cell--status', row)?.textContent || '').trim();
+      
       const dt = parseRuDate(dateText), price = parseKztPrice(priceText);
       if (!dt || Number.isNaN(price)) continue;
-      items.push({ date: startOfDay(dt), price, activity, dateText, priceText });
+      
+      items.push({ 
+        activity, 
+        id, 
+        date: dt,           
+        dateText: dateText, 
+        price: price,     
+        priceText: priceText,
+        time, 
+        category, 
+        status 
+      });
     }
-    items.sort((a, b) => a.date - b.date);
     return items;
   };
 
@@ -220,15 +255,36 @@ document.addEventListener('DOMContentLoaded', async () => {
     const items = [];
     for (const row of $$('.bill-row', listEl || document.createElement('div'))) {
       if (isRowHidden(row)) continue;
+      
+      const activity = ($('.cell--activity', row)?.textContent || '').trim();
+      const id = ($('.cell--id', row)?.textContent || '').trim();
       const dateText = ($('.cell--date', row)?.textContent || '').trim();
       const priceText = ($('.cell--price', row)?.textContent || '').trim();
-      const activity = ($('.cell--activity', row)?.textContent || '').trim();
+      const time = ($('.cell--time', row)?.textContent || '').trim();
+      const category = ($('.cell--category', row)?.textContent || '').trim();
       const statusText = ($('.cell--status', row)?.textContent || '').trim();
+      
       const dt = parseRuDate(dateText), price = parseKztPrice(priceText);
       if (!dt || Number.isNaN(price)) continue;
-      items.push({ date: startOfDay(dt), amount: Math.abs(price), activity, statusText, statusKey: billStatusKey(statusText), dateText, priceText });
+      
+      const amount = Math.abs(price);
+      const statusKey = billStatusKey(statusText);
+      
+      items.push({ 
+        activity, 
+        id, 
+        date: dt,            
+        dateText: dateText,  
+        amount: amount,     
+        price: price,     
+        priceText: priceText, 
+        time, 
+        category,
+        status: statusText,   
+        statusText: statusText, 
+        statusKey: statusKey  
+      });
     }
-    items.sort((a, b) => a.date - b.date);
     return items;
   };
 
@@ -489,6 +545,52 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
   };
 
+  const formatAiResponse = (text) => {
+    if (!text) return '';
+    
+    const escapeHtml = (str) => {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    };
+    
+    let paragraphs = text.split('\n\n').filter(p => p.trim());
+    
+    let formatted = '';
+    
+    for (let para of paragraphs) {
+      para = para.trim();
+      
+      if (/^\d+\.\s/.test(para)) {
+        const items = para.split(/\n(?=\d+\.\s)/).map(item => {
+          const match = item.match(/^\d+\.\s(.+)$/s);
+          return match ? escapeHtml(match[1].trim()) : escapeHtml(item);
+        });
+        formatted += '<ol>' + items.map(item => `<li>${item}</li>`).join('') + '</ol>';
+      }
+      else if (/^[-•*]\s/.test(para)) {
+        const items = para.split(/\n(?=[-•*]\s)/).map(item => {
+          const match = item.match(/^[-•*]\s(.+)$/s);
+          return match ? escapeHtml(match[1].trim()) : escapeHtml(item);
+        });
+        formatted += '<ul>' + items.map(item => `<li>${item}</li>`).join('') + '</ul>';
+      }
+      else {
+        let processed = escapeHtml(para);
+        
+        processed = processed.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        
+        processed = processed.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+        
+        processed = processed.replace(/`([^`]+)`/g, '<code>$1</code>');
+        
+        formatted += `<p>${processed}</p>`;
+      }
+    }
+    
+    return formatted;
+  };
+
   const addAiMessage = (content, isUser = false, insights = null) => {
     const chatContent = ui.aiChat.content; if (!chatContent) return;
     const welcome = $('.ai-chat-welcome', chatContent); if (welcome) welcome.remove();
@@ -501,7 +603,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const contentDiv = document.createElement('div');
     contentDiv.className = 'ai-chat-message__content';
     const bubble = document.createElement('div');
-    bubble.className = 'ai-chat-message__bubble'; bubble.textContent = content;
+    bubble.className = 'ai-chat-message__bubble';
+    
+    const formattedContent = formatAiResponse(content);
+    bubble.innerHTML = formattedContent;
+    
     const time = document.createElement('div');
     time.className = 'ai-chat-message__time';
     const now = new Date();
@@ -554,51 +660,93 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const callClaudeApi = async (message, context) => {
     const systemPrompt = `You are Lorta AI Assistant, a helpful financial advisor integrated into the Lorta finance management app. 
-
-Current user's financial data:
-- Total Income (last 30 days): ${fmtKzt(context.totalIncome)}
-- Total Expenses (last 30 days): ${fmtKzt(context.totalExpenses)}
-- Net Profit: ${fmtKzt(context.netProfit)}
-- Total Transactions: ${context.transactionCount}
-- Total Bills: ${context.billsCount}
-
-Category spending breakdown:
-${Object.entries(context.categoryBreakdown).map(([cat, amt]) => `- ${cat}: ${fmtKzt(amt)}`).join('\n')}
-
-Recent transactions:
-${context.recentTransactions.map(t => `- ${t.activity}: ${t.amount} on ${t.date}`).join('\n')}
-
-Your role is to:
-1. Analyze spending patterns and provide insights
-2. Help find specific transactions
-3. Offer budgeting advice
-4. Forecast future expenses
-5. Suggest ways to save money
-6. Answer questions about financial data
-
-Be concise, friendly, and actionable in your responses. Use specific numbers from the data when relevant. Keep responses under 150 words unless detailed analysis is requested.`;
-
+  
+  Current user's financial data:
+  - Total Income (last 30 days): ${fmtKzt(context.totalIncome)}
+  - Total Expenses (last 30 days): ${fmtKzt(context.totalExpenses)}
+  - Net Profit: ${fmtKzt(context.netProfit)}
+  - Total Transactions: ${context.transactionCount}
+  - Total Bills: ${context.billsCount}
+  
+  Category spending breakdown:
+  ${Object.entries(context.categoryBreakdown).map(([cat, amt]) => `- ${cat}: ${fmtKzt(amt)}`).join('\n')}
+  
+  Recent transactions:
+  ${context.recentTransactions.map(t => `- ${t.activity}: ${t.amount} on ${t.date}`).join('\n')}
+  
+  Your role is to:
+  1. Analyze spending patterns and provide insights
+  2. Help find specific transactions
+  3. Offer budgeting advice
+  4. Forecast future expenses
+  5. Suggest ways to save money
+  6. Answer questions about financial data
+  
+  Be concise, friendly, and actionable in your responses. Use specific numbers from the data when relevant. Keep responses under 150 words unless detailed analysis is requested.`;
+  
     try {
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'claude-sonnet-4-20250514',
-          max_tokens: 1000,
-          system: systemPrompt,
-          messages: [...chatHistory, { role: 'user', content: message }]
-        })
-      });
+      console.log('🤖 Calling Claude API...');
+      
+      const response = await fetch(
+        'https://rywipxgzsqevqjnhxnbs.supabase.co/functions/v1/claude-api',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+          },
+          body: JSON.stringify({
+            messages: [...chatHistory, { role: 'user', content: message }],
+            system: systemPrompt,
+            max_tokens: 1000
+          })
+        }
+      );
+      
+      console.log('📡 Response status:', response.status);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ API error response:', errorText);
+        throw new Error(`API request failed: ${response.status}`);
+      }
+      
       const data = await response.json();
-      if (!data.content || !data.content[0]) throw new Error('Invalid response from AI');
+      console.log('📦 Response data:', data);
+      
+      if (data.error) {
+        throw new Error(data.error);
+      }
+      
+      if (!data.content || !Array.isArray(data.content) || data.content.length === 0) {
+        console.error('❌ Invalid response structure:', data);
+        throw new Error('Invalid response format from AI');
+      }
+      
       const assistantMessage = data.content[0].text || 'I apologize, but I encountered an error. Please try again.';
+      
       chatHistory.push({ role: 'user', content: message });
       chatHistory.push({ role: 'assistant', content: assistantMessage });
-      if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
+      
+      if (chatHistory.length > 20) {
+        chatHistory = chatHistory.slice(-20);
+      }
+      
+      console.log('✅ AI response received successfully');
       return assistantMessage;
+      
     } catch (error) {
-      console.error('AI API error:', error);
-      return 'I apologize, but I encountered an error connecting to the AI service. Please try again later.';
+      console.error('❌ AI API error:', error);
+      
+      return `I apologize, but I'm having trouble connecting to my AI service right now. 
+  
+  Error: ${error.message}
+  
+  In the meantime, I can tell you that based on your data:
+  - You have ${context.transactionCount} transactions recorded
+  - Your net profit for the last 30 days is ${fmtKzt(context.netProfit)}
+  
+  Please try again in a moment, or check your internet connection.`;
     }
   };
 
@@ -644,146 +792,840 @@ Be concise, friendly, and actionable in your responses. Use specific numbers fro
     on($('#clearChatBtn'), 'click', () => {
       chatHistory = [];
       if (ui.aiChat.content) {
-        ui.aiChat.content.innerHTML = `<div class="ai-chat-welcome"><div class="ai-chat-welcome__icon"><svg width="48" height="48" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><h3 class="ai-chat-welcome__title">Welcome to Lorta AI Assistant!</h3><p class="ai-chat-welcome__desc">I can help you analyze your finances, find transactions, create documents, and provide financial insights.</p><div class="ai-chat-quick-prompts"><button type="button" class="ai-chat-quick-prompt" data-prompt="analyze"><svg class="ai-chat-quick-prompt__icon" width="20" height="20" viewBox="0 0 24 24"><path d="M3 3v18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18 17l-5-5-4 4-3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="ai-chat-quick-prompt__content"><div class="ai-chat-quick-prompt__title">Analyze Spending</div><div class="ai-chat-quick-prompt__desc">Get insights on your expenses</div></div></button><button type="button" class="ai-chat-quick-prompt" data-prompt="find"><svg class="ai-chat-quick-prompt__icon" width="20" height="20" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.35-4.35" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><div class="ai-chat-quick-prompt__content"><div class="ai-chat-quick-prompt__title">Find Transaction</div><div class="ai-chat-quick-prompt__desc">Search through your history</div></div></button><button type="button" class="ai-chat-quick-prompt" data-prompt="forecast"><svg class="ai-chat-quick-prompt__icon" width="20" height="20" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="ai-chat-quick-prompt__content"><div class="ai-chat-quick-prompt__title">Forecast Budget</div><div class="ai-chat-quick-prompt__desc">Predict future expenses</div></div></button><button type="button" class="ai-chat-quick-prompt" data-prompt="tips"><svg class="ai-chat-quick-prompt__icon" width="20" height="20" viewBox="0 0 24 24"><path d="M12 2a7 7 0 014 12.93V17a1 1 0 01-1 1h-2v2h-2v-2h-2a1 1 0 01-1-1v-2.07A7 7 0 0112 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 21h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><div class="ai-chat-quick-prompt__content"><div class="ai-chat-quick-prompt__title">Saving Tips</div><div class="ai-chat-quick-prompt__desc">Get personalized advice</div></div></button></div></div>`;
+        ui.aiChat.content.innerHTML = `<div class="ai-chat-welcome"><div class="ai-chat-welcome__icon"><svg width="48" height="48" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><h3 class="ai-chat-welcome__title">Welcome to Lorta AI Assistant!</h3><p class="ai-chat-welcome__desc">I can help you analyze your finances, find transactions, create documents, and provide financial insights.</p><div class="ai-chat-quick-prompts"><button type="button" class="ai-chat-quick-prompt" data-prompt="analyze"><div class="ai-chat-quick-prompt__icon-bg ai-chat-quick-prompt__icon-bg--analyze"></div><div class="ai-chat-quick-prompt__content"><div class="ai-chat-quick-prompt__title">Analyze Spending</div><div class="ai-chat-quick-prompt__desc">Get insights on your expenses</div></div></button><button type="button" class="ai-chat-quick-prompt" data-prompt="find"><div class="ai-chat-quick-prompt__icon-bg ai-chat-quick-prompt__icon-bg--find"></div><div class="ai-chat-quick-prompt__content"><div class="ai-chat-quick-prompt__title">Find Transaction</div><div class="ai-chat-quick-prompt__desc">Search through your history</div></div></button><button type="button" class="ai-chat-quick-prompt" data-prompt="forecast"><div class="ai-chat-quick-prompt__icon-bg ai-chat-quick-prompt__icon-bg--forecast"></div><div class="ai-chat-quick-prompt__content"><div class="ai-chat-quick-prompt__title">Forecast Budget</div><div class="ai-chat-quick-prompt__desc">Predict future expenses</div></div></button><button type="button" class="ai-chat-quick-prompt" data-prompt="tips"><div class="ai-chat-quick-prompt__icon-bg ai-chat-quick-prompt__icon-bg--tips"></div><div class="ai-chat-quick-prompt__content"><div class="ai-chat-quick-prompt__title">Saving Tips</div><div class="ai-chat-quick-prompt__desc">Get personalized advice</div></div></button></div></div>`;
         const newPrompts = $$('.ai-chat-quick-prompt', ui.aiChat.content);
         newPrompts.forEach(prompt => on(prompt, 'click', () => handleQuickPrompt(prompt.dataset.prompt)));
       }
     });
-    on($('#newChatBtn'), 'click', () => $('#clearChatBtn')?.click());
   };
 
-  const generateDocumentWithClaude = async (docType, description) => {
-    const statusEl = $('#docsStatus');
-    if (statusEl) { setHidden(statusEl, false); statusEl.textContent = 'Generating document...'; }
-    try {
-      const transactions = readTransactionsFromList(ui.tx.list), bills = readBillsFromList(ui.bills.list);
-      const { start, endInclusive } = getRangeBounds('last-30', new Date());
-      const monthTx = filterItemsByRange(transactions, 'last-30');
-      let income = 0, expenses = 0;
-      for (const it of monthTx) {
-        if (it.price >= 0) income += it.price;
-        else expenses += Math.abs(it.price);
+  // PDF Document Templates and Generator
+const documentTemplates = {
+  agreement: {
+    suggestions: [
+      'Service agreement for software development, total cost 1,500,000₸, 6-month duration',
+      'Partnership agreement between two companies for joint venture, profit sharing 50/50',
+      'Lease agreement for office space, 250,000₸ per month, 2-year term'
+    ],
+    structure: {
+      title: 'SERVICE AGREEMENT',
+      sections: ['parties', 'subject', 'terms', 'payment', 'responsibilities', 'termination', 'signatures']
+    }
+  },
+  act: {
+    suggestions: [
+      'Act of work completion for website development project',
+      'Act of acceptance for consulting services provided in November',
+      'Act of delivery for equipment installation and configuration'
+    ],
+    structure: {
+      title: 'ACT OF WORK COMPLETION',
+      sections: ['project', 'work_performed', 'results', 'acceptance', 'signatures']
+    }
+  },
+  'financial-report': {
+    suggestions: [
+      'Monthly financial report with income and expenses breakdown',
+      'Quarterly financial summary with profit/loss analysis',
+      'Annual financial report with category-wise spending analysis'
+    ],
+    structure: {
+      title: 'FINANCIAL REPORT',
+      sections: ['period', 'summary', 'income', 'expenses', 'analysis', 'conclusion']
+    }
+  },
+  reference: {
+    suggestions: [
+      'Employment reference letter for loan application',
+      'Income confirmation letter for visa application',
+      'Business reference letter for partnership verification'
+    ],
+    structure: {
+      title: 'REFERENCE LETTER',
+      sections: ['recipient', 'subject', 'details', 'confirmation', 'contact', 'signature']
+    }
+  },
+  invoice: {
+    suggestions: [
+      'Invoice for consulting services, 3 sessions at 150,000₸ each',
+      'Invoice for design work based on November transactions',
+      'Service invoice with itemized breakdown and VAT calculation'
+    ],
+    structure: {
+      title: 'INVOICE',
+      sections: ['client', 'items', 'subtotal', 'tax', 'total', 'payment']
+    }
+  },
+  application: {
+    suggestions: [
+      'Application for business license renewal',
+      'Tax exemption application with supporting documents',
+      'Grant application for business development project'
+    ],
+    structure: {
+      title: 'APPLICATION',
+      sections: ['applicant', 'purpose', 'details', 'justification', 'documents', 'signature']
+    }
+  }
+};
+
+const PDFGenerator = {
+  async generatePDF(docType, content, userName, financialData = null) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 20;
+    const contentWidth = pageWidth - (margin * 2);
+    let yPos = margin;
+    
+    const accentColor = [220, 157, 254];
+    const darkColor = [48, 48, 48];
+    const mutedColor = [138, 138, 138];
+    
+    const addText = (text, fontSize, isBold, color = darkColor, align = 'left') => {
+      doc.setFontSize(fontSize);
+      doc.setFont('helvetica', isBold ? 'bold' : 'normal');
+      doc.setTextColor(...color);
+      
+      if (align === 'center') {
+        doc.text(text, pageWidth / 2, yPos, { align: 'center' });
+      } else if (align === 'right') {
+        doc.text(text, pageWidth - margin, yPos, { align: 'right' });
+      } else {
+        doc.text(text, margin, yPos);
       }
-      const contextData = JSON.stringify({
-        period: `${fmtFull(start)} - ${fmtFull(endInclusive)}`,
-        totalIncome: income, totalExpenses: expenses, netProfit: income - expenses,
-        recentTransactions: transactions.slice(-10).map(t => ({ activity: t.activity, date: t.dateText, amount: t.priceText })),
-        recentBills: bills.slice(-5).map(b => ({ activity: b.activity, date: b.dateText, amount: b.priceText, status: b.statusText }))
+      
+      yPos += fontSize * 0.5;
+    };
+    
+    const addMultilineText = (text, fontSize, maxWidth = contentWidth) => {
+      doc.setFontSize(fontSize);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(...darkColor);
+      
+      const lines = doc.splitTextToSize(text, maxWidth);
+      lines.forEach(line => {
+        if (yPos > pageHeight - margin - 20) {
+          doc.addPage();
+          yPos = margin;
+        }
+        doc.text(line, margin, yPos);
+        yPos += fontSize * 0.6;
       });
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
+    };
+    
+    const addSpace = (amount) => {
+      yPos += amount;
+      if (yPos > pageHeight - margin - 20) {
+        doc.addPage();
+        yPos = margin;
+      }
+    };
+    
+    const addLine = () => {
+      doc.setDrawColor(...mutedColor);
+      doc.setLineWidth(0.5);
+      doc.line(margin, yPos, pageWidth - margin, yPos);
+      yPos += 5;
+    };
+    
+    const addAccentBar = () => {
+      doc.setFillColor(...accentColor);
+      doc.rect(margin, yPos, 4, 20, 'F');
+      yPos += 25;
+    };
+    
+    this.renderHeader(doc, docType, userName, addText, addAccentBar, addLine);
+    
+    await this.renderContent(doc, docType, content, addText, addMultilineText, addSpace, addLine, contentWidth, financialData);
+    
+    this.renderFooter(doc, userName, addText, margin, pageHeight);
+    
+    return doc;
+  },
+  
+  renderHeader(doc, docType, userName, addText, addAccentBar, addLine) {
+    const template = documentTemplates[docType];
+    
+    addAccentBar();
+    
+    addText(template.structure.title, 18, true, [48, 48, 48], 'center');
+    addText(`Document No: ${this.generateDocNumber()}`, 10, false, [138, 138, 138], 'center');
+    
+    const date = new Date().toLocaleDateString('ru-RU');
+    addText(`Date: ${date}`, 10, false, [138, 138, 138], 'right');
+    
+    addLine();
+    
+    addText('Prepared by:', 10, true);
+    addText(userName || 'User', 11, false);
+    addText(' ', 8, false);
+  },
+  
+  async renderContent(doc, docType, content, addText, addMultilineText, addSpace, addLine, contentWidth, financialData) {
+    const sections = this.parseContentIntoSections(content, docType);
+    
+    if (financialData && financialData.summary) {
+      addText('FINANCIAL SUMMARY', 12, true);
+      addSpace(3);
+      addMultilineText(`Total Income: ${fmtKzt(financialData.summary.totalIncome)} | Total Expenses: ${fmtKzt(financialData.summary.totalExpenses)} | Net Profit: ${fmtKzt(financialData.summary.netProfit)}`, 9);
+      addSpace(8);
+      addLine();
+      addSpace(5);
+    }
+    
+    switch(docType) {
+      case 'agreement':
+        this.renderAgreement(sections, addText, addMultilineText, addSpace, addLine, financialData);
+        break;
+      case 'act':
+        this.renderAct(sections, addText, addMultilineText, addSpace, addLine, financialData);
+        break;
+      case 'financial-report':
+        this.renderFinancialReport(sections, addText, addMultilineText, addSpace, addLine, financialData);
+        break;
+      case 'reference':
+        this.renderReference(sections, addText, addMultilineText, addSpace, addLine, financialData);
+        break;
+      case 'invoice':
+        this.renderInvoice(sections, addText, addMultilineText, addSpace, addLine, doc, financialData);
+        break;
+      case 'application':
+        this.renderApplication(sections, addText, addMultilineText, addSpace, addLine, financialData);
+        break;
+    }
+  },
+  
+  parseContentIntoSections(content, docType) {
+    const sections = {};
+    const lines = content.split('\n').filter(line => line.trim());
+    
+    let currentSection = 'main';
+    sections[currentSection] = [];
+    
+    const sectionHeaders = [
+      'parties', 'party', 'subject', 'terms', 'payment', 'responsibilities', 
+      'termination', 'signatures', 'project', 'work', 'results', 'acceptance',
+      'period', 'summary', 'income', 'expenses', 'analysis', 'conclusion',
+      'recipient', 'details', 'confirmation', 'contact', 'signature',
+      'client', 'items', 'subtotal', 'tax', 'total',
+      'applicant', 'purpose', 'justification', 'documents'
+    ];
+    
+    lines.forEach(line => {
+      const trimmed = line.trim();
+      
+      // Detect section headers (look for headers followed by colon or all caps)
+      const lowerLine = trimmed.toLowerCase();
+      const foundHeader = sectionHeaders.find(h => 
+        lowerLine.startsWith(h + ':') || 
+        lowerLine === h.toUpperCase() + ':' ||
+        (lowerLine.includes(h) && (trimmed.includes(':') || trimmed === trimmed.toUpperCase()))
+      );
+      
+      if (foundHeader || trimmed.match(/^#+\s/) || (trimmed === trimmed.toUpperCase() && trimmed.length > 3 && trimmed.length < 50)) {
+        // This is a section header
+        const headerText = trimmed
+          .replace(/^#+\s/, '')
+          .replace(/\*\*/g, '')
+          .replace(/:/g, '')
+          .toLowerCase()
+          .trim();
+        
+        currentSection = headerText;
+        sections[currentSection] = [];
+      } else if (trimmed && trimmed.length > 2) {
+        // This is content for the current section
+        sections[currentSection].push(trimmed);
+      }
+    });
+    
+    return sections;
+  },
+  
+  renderAgreement(sections, addText, addMultilineText, addSpace, addLine) {
+    addText('1. PARTIES TO THE AGREEMENT', 12, true);
+    addSpace(3);
+    
+    const partiesText = sections.parties?.join(' ') || sections.main?.slice(0, 2).join(' ') || 'Party details as specified in the agreement description.';
+    addMultilineText(partiesText, 10);
+    addSpace(8);
+    
+    addText('2. SUBJECT MATTER', 12, true);
+    addSpace(3);
+    const subjectText = sections.subject?.join(' ') || sections.main?.slice(2, 4).join(' ') || 'Subject matter as described in the agreement.';
+    addMultilineText(subjectText, 10);
+    addSpace(8);
+    
+    addText('3. TERMS AND CONDITIONS', 12, true);
+    addSpace(3);
+    const termsText = sections.terms?.join(' ') || sections.main?.slice(4, 6).join(' ') || 'Terms and conditions as specified.';
+    addMultilineText(termsText, 10);
+    addSpace(8);
+    
+    addText('4. PAYMENT TERMS', 12, true);
+    addSpace(3);
+    const paymentText = sections.payment?.join(' ') || 'Payment terms as agreed upon by both parties.';
+    addMultilineText(paymentText, 10);
+    addSpace(8);
+    
+    addLine();
+    addSpace(10);
+    
+    addText('Signatures:', 11, true);
+    addSpace(15);
+    addText('Party A: ____________________    Date: __________', 10, false);
+    addSpace(10);
+    addText('Party B: ____________________    Date: __________', 10, false);
+  },
+  
+  renderAct(sections, addText, addMultilineText, addSpace, addLine) {
+    addText('PROJECT INFORMATION', 12, true);
+    addSpace(3);
+    const projectText = sections.project?.join(' ') || sections.main?.slice(0, 2).join(' ') || 'Project details as specified.';
+    addMultilineText(projectText, 10);
+    addSpace(8);
+    
+    addText('WORK PERFORMED', 12, true);
+    addSpace(3);
+    const workText = sections.work_performed?.join(' ') || sections.main?.slice(2, 5).join(' ') || 'Description of work completed.';
+    addMultilineText(workText, 10);
+    addSpace(8);
+    
+    addText('RESULTS AND DELIVERABLES', 12, true);
+    addSpace(3);
+    const resultsText = sections.results?.join(' ') || sections.main?.slice(5, 7).join(' ') || 'Results achieved and deliverables provided.';
+    addMultilineText(resultsText, 10);
+    addSpace(8);
+    
+    addLine();
+    addSpace(10);
+    
+    addText('ACCEPTANCE', 11, true);
+    addSpace(3);
+    addMultilineText('The work has been completed in full accordance with the agreement terms and is hereby accepted.', 10);
+    addSpace(15);
+    
+    addText('Contractor: ____________________    Date: __________', 10, false);
+    addSpace(10);
+    addText('Client: ____________________          Date: __________', 10, false);
+  },
+  
+  renderFinancialReport(sections, addText, addMultilineText, addSpace, addLine, financialData) {
+    addText('REPORTING PERIOD', 12, true);
+    addSpace(3);
+    const periodText = sections.period?.join(' ') || sections.main?.slice(0, 1).join(' ') || 'Current reporting period';
+    addMultilineText(periodText, 10);
+    addSpace(8);
+    
+    addText('EXECUTIVE SUMMARY', 12, true);
+    addSpace(3);
+    if (financialData && financialData.summary) {
+      addMultilineText(`This report presents a comprehensive analysis of financial activities. Total income reached ${fmtKzt(financialData.summary.totalIncome)}, while expenses amounted to ${fmtKzt(financialData.summary.totalExpenses)}, resulting in a net profit of ${fmtKzt(financialData.summary.netProfit)}.`, 10);
+    } else {
+      const summaryText = sections.summary?.join(' ') || sections.main?.slice(0, 3).join(' ') || 'Financial summary for the period.';
+      addMultilineText(summaryText, 10);
+    }
+    addSpace(8);
+    
+    addText('INCOME ANALYSIS', 12, true);
+    addSpace(3);
+    if (financialData && financialData.transactions) {
+      const incomeTransactions = financialData.transactions.filter(t => t.price >= 0);
+      if (incomeTransactions.length > 0) {
+        addMultilineText(`Total income sources: ${incomeTransactions.length} transactions. Key income transactions include:`, 10);
+        addSpace(3);
+        incomeTransactions.slice(0, 5).forEach(t => {
+          addMultilineText(`• ${t.activity}: ${t.amount} on ${t.date}`, 9);
+        });
+      } else {
+        addMultilineText('No income transactions recorded in this period.', 10);
+      }
+    } else {
+      const incomeText = sections.income?.join(' ') || 'Total income and sources breakdown.';
+      addMultilineText(incomeText, 10);
+    }
+    addSpace(8);
+    
+    addText('EXPENSE ANALYSIS', 12, true);
+    addSpace(3);
+    if (financialData && financialData.categoryBreakdown) {
+      addMultilineText('Expenses by category:', 10);
+      addSpace(3);
+      Object.entries(financialData.categoryBreakdown)
+        .sort(([, a], [, b]) => b - a)
+        .forEach(([category, amount]) => {
+          addMultilineText(`• ${category}: ${fmtKzt(amount)}`, 9);
+        });
+    } else if (financialData && financialData.transactions) {
+      const expenseTransactions = financialData.transactions.filter(t => t.price < 0);
+      if (expenseTransactions.length > 0) {
+        addMultilineText(`Total expense transactions: ${expenseTransactions.length}. Major expenses:`, 10);
+        addSpace(3);
+        expenseTransactions.slice(0, 5).forEach(t => {
+          addMultilineText(`• ${t.activity}: ${t.amount} on ${t.date}`, 9);
+        });
+      }
+    } else {
+      const expensesText = sections.expenses?.join(' ') || 'Total expenses and category breakdown.';
+      addMultilineText(expensesText, 10);
+    }
+    addSpace(8);
+    
+    addText('BILLS & OBLIGATIONS', 12, true);
+    addSpace(3);
+    if (financialData && financialData.bills && financialData.bills.length > 0) {
+      addMultilineText(`Total bills tracked: ${financialData.bills.length}. Bills paid: ${fmtKzt(financialData.summary?.totalBillsPaid || 0)}. Bills awaiting: ${fmtKzt(financialData.summary?.totalBillsAwaiting || 0)}.`, 10);
+      addSpace(3);
+      financialData.bills.slice(0, 5).forEach(b => {
+        addMultilineText(`• ${b.activity}: ${b.amount} - ${b.status}`, 9);
+      });
+    } else {
+      addMultilineText('No bills recorded in this period.', 10);
+    }
+    addSpace(8);
+    
+    addLine();
+    addText('CONCLUSION', 12, true);
+    addSpace(3);
+    const conclusionText = sections.conclusion?.join(' ') || sections.main?.slice(-2).join(' ') || 'Overall financial health remains stable with consistent revenue streams.';
+    addMultilineText(conclusionText, 10);
+  },
+  
+  renderReference(sections, addText, addMultilineText, addSpace, addLine) {
+    addText('TO WHOM IT MAY CONCERN', 12, true, [48, 48, 48], 'center');
+    addSpace(10);
+    
+    const recipientText = sections.recipient?.join(' ') || '';
+    if (recipientText) {
+      addMultilineText(recipientText, 10);
+      addSpace(8);
+    }
+    
+    addText('RE: REFERENCE LETTER', 11, true);
+    addSpace(5);
+    
+    const mainText = sections.details?.join(' ') || sections.main?.join(' ') || 'Reference details as specified.';
+    addMultilineText(mainText, 10);
+    addSpace(10);
+    
+    const confirmationText = sections.confirmation?.join(' ') || 'This letter serves as official confirmation of the above information.';
+    addMultilineText(confirmationText, 10);
+    addSpace(10);
+    
+    addText('For additional information, please contact:', 10, false);
+    addSpace(3);
+    const contactText = sections.contact?.join(' ') || 'Contact details available upon request.';
+    addMultilineText(contactText, 10);
+    addSpace(15);
+    
+    addLine();
+    addSpace(5);
+    addText('Sincerely,', 10, false);
+    addSpace(15);
+    addText('____________________', 10, false);
+    addText('Authorized Signatory', 9, false, [138, 138, 138]);
+  },
+  
+  renderInvoice(sections, addText, addMultilineText, addSpace, addLine, doc, financialData) {
+    addText('BILL TO:', 11, true);
+    addSpace(3);
+    const clientText = sections.client?.join(' ') || sections.main?.slice(0, 2).join(' ') || 'Client information as specified';
+    addMultilineText(clientText, 10);
+    addSpace(10);
+    
+    addText('DESCRIPTION OF SERVICES/GOODS', 11, true);
+    addSpace(5);
+    
+    doc.setDrawColor(220, 157, 254);
+    doc.setLineWidth(1);
+    const tableY = doc.internal.getCurrentPageInfo().pageNumber === 1 ? 
+      doc.internal.pageSize.getHeight() - 200 : yPos;
+    
+    addSpace(3);
+    
+    if (financialData && financialData.transactions && financialData.transactions.length > 0) {
+      const expenseItems = financialData.transactions
+        .filter(t => t.price < 0)
+        .slice(0, 10);
+      
+      if (expenseItems.length > 0) {
+        expenseItems.forEach(item => {
+          addMultilineText(`${item.activity} - ${item.amount} (${item.date})`, 10);
+        });
+      } else {
+        const itemsText = sections.items?.join('\n') || sections.main?.join('\n') || 'Service items as specified.';
+        addMultilineText(itemsText, 10);
+      }
+    } else {
+      const itemsText = sections.items?.join('\n') || sections.main?.join('\n') || 'Service items as specified.';
+      addMultilineText(itemsText, 10);
+    }
+    
+    addSpace(8);
+    addLine();
+    addSpace(5);
+    
+    // Calculate totals from financial data
+    let subtotal = 0;
+    if (financialData && financialData.summary) {
+      subtotal = financialData.summary.totalExpenses;
+    }
+    
+    const tax = subtotal * 0.12;
+    const total = subtotal + tax;
+    
+    addText(`SUBTOTAL: ${fmtKzt(subtotal)}`, 11, true, [48, 48, 48], 'right');
+    addSpace(5);
+    addText(`TAX (12%): ${fmtKzt(tax)}`, 11, false, [48, 48, 48], 'right');
+    addSpace(5);
+    addText(`TOTAL AMOUNT: ${fmtKzt(total)}`, 12, true, [220, 157, 254], 'right');
+    addSpace(10);
+    
+    const paymentText = sections.payment?.join(' ') || 'Payment terms: Due within 30 days of invoice date. Bank transfer preferred.';
+    addMultilineText(paymentText, 9);
+  },
+  
+  renderApplication(sections, addText, addMultilineText, addSpace, addLine) {
+    addText('APPLICANT INFORMATION', 12, true);
+    addSpace(3);
+    const applicantText = sections.applicant?.join(' ') || sections.main?.slice(0, 2).join(' ') || 'Applicant details.';
+    addMultilineText(applicantText, 10);
+    addSpace(8);
+    
+    addText('PURPOSE OF APPLICATION', 12, true);
+    addSpace(3);
+    const purposeText = sections.purpose?.join(' ') || sections.main?.slice(2, 4).join(' ') || 'Application purpose.';
+    addMultilineText(purposeText, 10);
+    addSpace(8);
+    
+    addText('DETAILED INFORMATION', 12, true);
+    addSpace(3);
+    const detailsText = sections.details?.join(' ') || sections.main?.slice(4, 7).join(' ') || 'Detailed information about the application.';
+    addMultilineText(detailsText, 10);
+    addSpace(8);
+    
+    addText('JUSTIFICATION', 12, true);
+    addSpace(3);
+    const justificationText = sections.justification?.join(' ') || 'Justification for this application.';
+    addMultilineText(justificationText, 10);
+    addSpace(8);
+    
+    addText('SUPPORTING DOCUMENTS', 12, true);
+    addSpace(3);
+    const docsText = sections.documents?.join(' ') || 'List of attached supporting documents.';
+    addMultilineText(docsText, 10);
+    addSpace(15);
+    
+    addLine();
+    addSpace(10);
+    addText('Applicant Signature: ____________________    Date: __________', 10, false);
+  },
+  
+  renderFooter(doc, userName, addText, margin, pageHeight) {
+    const originalYPos = doc.internal.pageSize.getHeight();
+    doc.internal.pageSize.getHeight = () => pageHeight;
+    
+    const pageCount = doc.internal.getNumberOfPages();
+    
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(138, 138, 138);
+      
+      const footerText = `Generated by Lorta | ${userName || 'User'} | Page ${i} of ${pageCount}`;
+      doc.text(footerText, doc.internal.pageSize.getWidth() / 2, pageHeight - 10, { align: 'center' });
+      
+      doc.setDrawColor(220, 157, 254);
+      doc.setLineWidth(0.5);
+      doc.line(margin, pageHeight - 15, doc.internal.pageSize.getWidth() - margin, pageHeight - 15);
+    }
+  },
+  
+  generateDocNumber() {
+    const date = new Date();
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const random = Math.floor(Math.random() * 10000);
+    return `${year}${month}-${random}`;
+  }
+};
+
+const generateDocumentWithAI = async (docType, description) => {
+  const statusEl = $('#docsStatus');
+  
+  if (!selectedDocType || !description) {
+    if (statusEl) {
+      setHidden(statusEl, false);
+      statusEl.className = 'docs-status docs-status--error';
+      statusEl.textContent = 'Please provide document type and description.';
+      setTimeout(() => setHidden(statusEl, true), 3000);
+    }
+    return;
+  }
+
+  if (statusEl) {
+    setHidden(statusEl, false);
+    statusEl.className = 'docs-status docs-status--loading';
+    statusEl.textContent = 'Analyzing your financial data...';
+  }
+
+  try {
+    const transactions = readTransactionsFromList(ui.tx.list);
+    const bills = readBillsFromList(ui.bills.list);
+    const context = getFinancialContext();
+    
+    const userName = authManager.currentUser?.user_metadata?.full_name || 
+                     authManager.currentUser?.email?.split('@')[0] || 
+                     'User';
+    
+    // Prepare financial data for AI
+    const recentTx = transactions.slice(-20).map(t => ({
+      activity: t.activity,
+      date: t.dateText,
+      amount: t.priceText,
+      category: t.category,
+      price: t.price
+    }));
+    
+    const recentBills = bills.slice(-20).map(b => ({
+      activity: b.activity,
+      date: b.dateText,
+      amount: b.priceText,
+      category: b.category,
+      status: b.statusText
+    }));
+    
+    // Calculate totals
+    const totalIncome = transactions
+      .filter(t => t.price >= 0)
+      .reduce((sum, t) => sum + t.price, 0);
+    
+    const totalExpenses = transactions
+      .filter(t => t.price < 0)
+      .reduce((sum, t) => sum + Math.abs(t.price), 0);
+    
+    const totalBillsPaid = bills
+      .filter(b => b.statusKey === 'paid')
+      .reduce((sum, b) => sum + b.amount, 0);
+    
+    const totalBillsAwaiting = bills
+      .filter(b => b.statusKey === 'expected')
+      .reduce((sum, b) => sum + b.amount, 0);
+
+    const template = documentTemplates[docType];
+    
+    // Enhanced system prompt with actual data
+    const systemPrompt = `You are generating a professional ${template.structure.title} document for ${userName} in Kazakhstan.
+
+USER REQUEST: "${description}"
+
+ACTUAL FINANCIAL DATA TO USE:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Summary Statistics:
+- Total Income: ${fmtKzt(totalIncome)}
+- Total Expenses: ${fmtKzt(totalExpenses)}
+- Net Profit: ${fmtKzt(totalIncome - totalExpenses)}
+- Total Transactions: ${transactions.length}
+- Total Bills Paid: ${fmtKzt(totalBillsPaid)}
+- Total Bills Awaiting: ${fmtKzt(totalBillsAwaiting)}
+
+Recent Transactions (Last 20):
+${recentTx.map((t, i) => `${i + 1}. ${t.activity} - ${t.amount} on ${t.date} (${t.category})`).join('\n')}
+
+Recent Bills (Last 20):
+${recentBills.map((b, i) => `${i + 1}. ${b.activity} - ${b.amount} on ${b.date} - Status: ${b.status}`).join('\n')}
+
+Category Breakdown:
+${Object.entries(context.categoryBreakdown)
+  .map(([cat, amt]) => `• ${cat}: ${fmtKzt(amt)}`)
+  .join('\n')}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+CRITICAL INSTRUCTIONS:
+1. Use the ACTUAL data provided above - include specific transaction amounts, dates, and activities
+2. Generate realistic, professional content based on the user's request
+3. Include real numbers from the financial data
+4. Use appropriate business language for Kazakhstan
+5. Structure the response with clear section headers
+
+For ${docType} documents, include these sections: ${template.structure.sections.join(', ')}
+
+RESPONSE FORMAT:
+Write in clear sections with headers. For example:
+
+PARTIES:
+[Detailed information about the parties involved, using real business names and data]
+
+SUBJECT MATTER:
+[Specific description based on user request and financial data]
+
+PAYMENT TERMS:
+[Include actual amounts from the transaction data]
+
+Do NOT use placeholder text like "as specified" or "to be determined". Use REAL data from the transactions and bills provided above.`;
+
+    if (statusEl) {
+      statusEl.textContent = 'Generating document content with AI...';
+    }
+
+    console.log('📄 Generating document with financial data...');
+
+    const response = await fetch(
+      'https://rywipxgzsqevqjnhxnbs.supabase.co/functions/v1/claude-api',
+      {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+        },
         body: JSON.stringify({
-          model: 'claude-sonnet-4-20250514',
-          max_tokens: 1000,
           messages: [{
             role: 'user',
-            content: `You are creating a ${docType} document. User request: "${description}"
-
-Financial data context:
-${contextData}
-
-Generate professional document content in JSON format with these fields:
-- title: Document title
-- sections: Array of {heading, content} objects
-- date: Today's date in DD.MM.YYYY format
-
-Requirements:
-1. Use formal business language appropriate for Kazakhstan
-2. Include relevant financial data from the context where applicable
-3. Follow standard ${docType} document structure
-4. Return ONLY valid JSON, no markdown or preamble`
-          }]
+            content: systemPrompt
+          }],
+          max_tokens: 3000
         })
-      });
-      const data = await response.json();
-      if (!data.content || !data.content[0]) throw new Error('Invalid response from AI');
-      const contentText = data.content[0].text || '';
-      const jsonMatch = contentText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) throw new Error('Could not parse document structure');
-      const docData = JSON.parse(jsonMatch[0]);
-      await generateDocxFile(docData, docType);
-      if (statusEl) {
-        statusEl.textContent = 'Document generated successfully! Check your downloads.';
-        setTimeout(() => setHidden(statusEl, true), 3000);
       }
-    } catch (error) {
-      console.error('Document generation error:', error);
-      if (statusEl) {
-        statusEl.textContent = `Error: ${error.message || 'Failed to generate document'}`;
-        setTimeout(() => setHidden(statusEl, true), 5000);
-      }
+    );
+
+    if (!response.ok) {
+      throw new Error(`API request failed: ${response.status}`);
     }
-  };
 
-  const generateDocxFile = async (docData, docType) => {
-    try {
-      const content = createSimpleDocument(docData);
-      downloadTextAsFile(content, `${docType}-${Date.now()}.txt`);
-    } catch (error) {
-      console.error('Error generating document:', error);
-      const content = createSimpleDocument(docData);
-      downloadTextAsFile(content, `${docType}-${Date.now()}.txt`);
+    const data = await response.json();
+    
+    if (data.error) {
+      throw new Error(data.error);
     }
-  };
-
-  const createSimpleDocument = (docData) => {
-    let content = `${docData.title || 'Document'}\n${'='.repeat((docData.title || 'Document').length)}\n\nDate: ${docData.date || new Date().toLocaleDateString('ru-RU')}\n\n`;
-    if (docData.sections && Array.isArray(docData.sections)) {
-      for (const section of docData.sections) {
-        content += `\n${section.heading || ''}\n${'-'.repeat((section.heading || '').length)}\n\n${section.content || ''}\n\n`;
-      }
+    
+    if (!data.content || !data.content[0]) {
+      throw new Error('Invalid response from AI');
     }
-    return content;
-  };
+    
+    const content = data.content[0].text || '';
+    
+    if (statusEl) {
+      statusEl.textContent = 'Creating professional PDF...';
+    }
+    
+    // Pass the actual financial data to PDF generator
+    const financialData = {
+      transactions: recentTx,
+      bills: recentBills,
+      summary: {
+        totalIncome,
+        totalExpenses,
+        netProfit: totalIncome - totalExpenses,
+        totalBillsPaid,
+        totalBillsAwaiting
+      },
+      categoryBreakdown: context.categoryBreakdown
+    };
+    
+    const pdf = await PDFGenerator.generatePDF(docType, content, userName, financialData);
+    
+    const fileName = `${template.structure.title.replace(/\s+/g, '-')}-${Date.now()}.pdf`;
+    pdf.save(fileName);
+    
+    if (statusEl) {
+      statusEl.className = 'docs-status docs-status--success';
+      statusEl.textContent = '✓ Document generated with your financial data and downloaded successfully!';
+      
+      setTimeout(() => {
+        setHidden(statusEl, true);
+        setHidden(ui.docs.generate, true);
+        setHidden(ui.docs.select, false);
+        selectedDocType = null;
+        if ($('#docsDescInput')) $('#docsDescInput').value = '';
+      }, 3000);
+    }
+  } catch (error) {
+    console.error('❌ Document generation error:', error);
+    if (statusEl) {
+      statusEl.className = 'docs-status docs-status--error';
+      statusEl.textContent = `Error: ${error.message}`;
+      setTimeout(() => setHidden(statusEl, true), 5000);
+    }
+  }
+};
 
-  const downloadTextAsFile = (text, filename) => {
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = filename;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
-  const initDocsUI = () => {
-    const docTypes = $$('.docs-type'), docsBackBtn = $('#docsBackBtn');
-    const generateBtn = $('#generateDocBtn'), descInput = $('#docsDescInput'), suggestions = $$('.docs-suggestion');
-    docTypes.forEach(btn => {
-      on(btn, 'click', () => {
-        selectedDocType = btn.dataset.type;
-        setHidden(ui.docs.select, true); setHidden(ui.docs.generate, false);
-        descInput && descInput.focus();
-      });
-    });
-    on(docsBackBtn, 'click', () => {
-      setHidden(ui.docs.generate, true); setHidden(ui.docs.select, false);
-      selectedDocType = null;
-      if (descInput) descInput.value = '';
-      setHidden($('#docsStatus'), true);
-    });
-    suggestions.forEach(btn => {
+const initDocsUI = () => {
+  const docTypes = $$('.docs-type');
+  const docsBackBtn = $('#docsBackBtn');
+  const generateBtn = $('#generateDocBtn');
+  const descInput = $('#docsDescInput');
+  const suggestionsContainer = $('#docsSuggestions');
+  
+  const updateSuggestions = (docType) => {
+    if (!suggestionsContainer) return;
+    
+    const template = documentTemplates[docType];
+    if (!template) return;
+    
+    suggestionsContainer.innerHTML = template.suggestions
+      .map(suggestion => `
+        <button type="button" class="docs-suggestion" data-suggestion="${suggestion}">
+          ${suggestion}
+        </button>
+      `)
+      .join('');
+    
+    $$('.docs-suggestion', suggestionsContainer).forEach(btn => {
       on(btn, 'click', () => {
         if (descInput) {
-          descInput.value = btn.dataset.suggestion === 'service' ? 'Create a service agreement for web development project worth 500,000₸, duration 3 months' : btn.dataset.suggestion === 'invoice' ? 'Generate an invoice for consulting services provided in November, total amount based on recent transactions' : 'Prepare a financial report summarizing all income and expenses for the current month';
+          descInput.value = btn.dataset.suggestion;
           descInput.focus();
         }
       });
     });
-    on(generateBtn, 'click', async () => {
-      const description = descInput?.value?.trim();
-      if (!description || !selectedDocType) {
-        const statusEl = $('#docsStatus');
-        if (statusEl) {
-          setHidden(statusEl, false);
-          statusEl.textContent = 'Please provide a description for the document.';
-          setTimeout(() => setHidden(statusEl, true), 3000);
-        }
-        return;
-      }
-      await generateDocumentWithClaude(selectedDocType, description);
-    });
   };
+  
+  docTypes.forEach(btn => {
+    on(btn, 'click', () => {
+      selectedDocType = btn.dataset.type;
+      setHidden(ui.docs.select, true);
+      setHidden(ui.docs.generate, false);
+      updateSuggestions(selectedDocType);
+      descInput && descInput.focus();
+    });
+  });
+  
+  on(docsBackBtn, 'click', () => {
+    setHidden(ui.docs.generate, true);
+    setHidden(ui.docs.select, false);
+    selectedDocType = null;
+    if (descInput) descInput.value = '';
+    setHidden($('#docsStatus'), true);
+  });
+  
+  on(generateBtn, 'click', async () => {
+    const description = descInput?.value?.trim();
+    if (!description || !selectedDocType) {
+      const statusEl = $('#docsStatus');
+      if (statusEl) {
+        setHidden(statusEl, false);
+        statusEl.className = 'docs-status docs-status--error';
+        statusEl.textContent = 'Please provide a description for the document.';
+        setTimeout(() => setHidden(statusEl, true), 3000);
+      }
+      return;
+    }
+    
+    generateBtn.disabled = true;
+    generateBtn.textContent = 'Generating...';
+    
+    await generateDocumentWithAI(selectedDocType, description);
+    
+    generateBtn.disabled = false;
+    generateBtn.textContent = 'Generate document';
+  });
+};
 
   const computeActiveSrc = src => {
     src = String(src || '');
@@ -925,24 +1767,51 @@ Requirements:
     row.dataset.seq = String(type === 'bill' ? ++billSeq : ++txSeq);
     row.dataset.category = categoryKey(data.category ?? '');
     row.dataset.itemId = String(data.id ?? '');
+    
+    if (data.isExample) {
+      row.dataset.isExample = 'true';
+    }
+    
     const dt = parseRuDate(String(data.date ?? '').trim());
     if (dt) row.dataset.dateTs = String(startOfDay(dt).getTime());
-    ['activity', 'id', 'date', 'price', 'time', 'category', 'status'].forEach(k => {
+    const cellsData = [
+      { key: 'activity', value: String(data.activity || '') },
+      { key: 'id', value: String(data.id || '') },
+      { key: 'date', value: String(data.date || '') },
+      { key: 'price', value: String(data.price || '') },
+      { key: 'time', value: String(data.time || '') },
+      { key: 'category', value: String(data.category || '') },
+      { key: 'status', value: String(data.status || '') }
+    ];
+    
+    cellsData.forEach(({ key, value }) => {
       const div = document.createElement('div');
-      div.className = `cell cell--${k}`;
-      div.textContent = data[k] ?? '';
+      div.className = `cell cell--${key}`;
+      div.textContent = value;
       row.appendChild(div);
     });
+    
     const actions = document.createElement('div');
     actions.className = 'row-actions dropdown';
-    actions.setAttribute('aria-haspopup', 'menu'); actions.setAttribute('aria-expanded', 'false');
+    actions.setAttribute('aria-haspopup', 'menu'); 
+    actions.setAttribute('aria-expanded', 'false');
+    
     const btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'kebab-btn dropdown__button'; btn.setAttribute('aria-label', 'More actions');
+    btn.type = 'button'; 
+    btn.className = 'kebab-btn dropdown__button'; 
+    btn.setAttribute('aria-label', 'More actions');
     btn.innerHTML = `<svg class="kebab-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>`;
+    
     const menu = document.createElement('ul');
-    menu.className = 'dropdown__menu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', type === 'bill' ? 'Bill actions' : 'Transaction actions');
+    menu.className = 'dropdown__menu'; 
+    menu.setAttribute('role', 'menu'); 
+    menu.setAttribute('aria-label', type === 'bill' ? 'Bill actions' : 'Transaction actions');
     menu.innerHTML = `<li><button type="button" class="dropdown__option" role="menuitem" data-action="delete">Delete</button></li><li><button type="button" class="dropdown__option" role="menuitem" data-action="copy">Copy info</button></li>`;
-    actions.appendChild(btn); actions.appendChild(menu); row.appendChild(actions);
+    
+    actions.appendChild(btn); 
+    actions.appendChild(menu); 
+    row.appendChild(actions);
+    
     return row;
   };
 
@@ -1477,11 +2346,14 @@ Requirements:
         showPreview(file);
       }
     });
+
     on(processBtn, 'click', async () => {
       if (!currentFile) return;
+      
       setHidden(ui.scan.status, false);
       if (ui.scan.status) ui.scan.status.textContent = 'Processing receipt...';
       processBtn.disabled = true;
+      
       try {
         const base64 = await new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -1489,54 +2361,121 @@ Requirements:
           reader.onerror = reject;
           reader.readAsDataURL(currentFile);
         });
-        const response = await fetch('https://api.anthropic.com/v1/messages', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: 'claude-sonnet-4-20250514',
-            max_tokens: 1000,
-            messages: [{
-              role: 'user',
-              content: [
-                { type: 'image', source: { type: 'base64', media_type: currentFile.type, data: base64 } },
-                { type: 'text', text: 'Extract transaction data from this receipt. Return ONLY a JSON object with: merchant (string), amount (number, positive), date (DD.MM.YYYY), time (HH:MM), category (one of: Food & Drinks, Transport, Utilities, Entertainment, Other). No markdown, no preamble.' }
-              ]
-            }]
-          })
-        });
+    
+        console.log('📸 Processing receipt image...');
+    
+        const response = await fetch(
+          'https://rywipxgzsqevqjnhxnbs.supabase.co/functions/v1/claude-api',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+            },
+            body: JSON.stringify({
+              messages: [{
+                role: 'user',
+                content: [
+                  { type: 'image', source: { type: 'base64', media_type: currentFile.type, data: base64 } },
+                  { type: 'text', text: 'Extract transaction data from this receipt. Return ONLY a JSON object with: merchant (string), amount (number, positive), date (DD.MM.YYYY), time (HH:MM), category (one of: Food & Drinks, Transport, Utilities, Entertainment, Other). No markdown, no preamble.' }
+                ]
+              }],
+              max_tokens: 1000
+            })
+          }
+        );
+    
+        if (!response.ok) {
+          throw new Error(`API request failed: ${response.status}`);
+        }
+    
         const data = await response.json();
-        const text = data.content?.[0]?.text || '{}';
+        
+        if (data.error) {
+          throw new Error(data.error);
+        }
+        
+        if (!data.content || !data.content[0]) {
+          throw new Error('Invalid response from AI');
+        }
+        
+        const text = data.content[0].text || '{}';
         const match = text.match(/\{[\s\S]*\}/);
         const extracted = match ? JSON.parse(match[0]) : {};
+        
         if (ui.scan.dataGrid) {
-          ui.scan.dataGrid.innerHTML = `<div class="scan-data-item"><div class="scan-data-label">Merchant</div><div class="scan-data-value" id="scanMerchant">${extracted.merchant || 'Unknown'}</div></div><div class="scan-data-item"><div class="scan-data-label">Amount</div><div class="scan-data-value" id="scanAmount">${extracted.amount || '0'}₸</div></div><div class="scan-data-item"><div class="scan-data-label">Date</div><div class="scan-data-value" id="scanDate">${extracted.date || new Date().toLocaleDateString('ru-RU')}</div></div><div class="scan-data-item"><div class="scan-data-label">Time</div><div class="scan-data-value" id="scanTime">${extracted.time || '12:00'}</div></div><div class="scan-data-item"><div class="scan-data-label">Category</div><div class="scan-data-value" id="scanCategory">${extracted.category || 'Other'}</div></div>`;
+          ui.scan.dataGrid.innerHTML = `
+            <div class="scan-data-item">
+              <div class="scan-data-label">Merchant</div>
+              <div class="scan-data-value" id="scanMerchant">${extracted.merchant || 'Unknown'}</div>
+            </div>
+            <div class="scan-data-item">
+              <div class="scan-data-label">Amount</div>
+              <div class="scan-data-value" id="scanAmount">${extracted.amount || '0'}₸</div>
+            </div>
+            <div class="scan-data-item">
+              <div class="scan-data-label">Date</div>
+              <div class="scan-data-value" id="scanDate">${extracted.date || new Date().toLocaleDateString('ru-RU')}</div>
+            </div>
+            <div class="scan-data-item">
+              <div class="scan-data-label">Time</div>
+              <div class="scan-data-value" id="scanTime">${extracted.time || '12:00'}</div>
+            </div>
+            <div class="scan-data-item">
+              <div class="scan-data-label">Category</div>
+              <div class="scan-data-value" id="scanCategory">${extracted.category || 'Other'}</div>
+            </div>
+          `;
         }
+        
         setHidden(ui.scan.status, true);
         setHidden(ui.scan.results, false);
+        
       } catch (error) {
-        if (ui.scan.status) ui.scan.status.textContent = `Error: ${error.message}`;
+        console.error('❌ Receipt processing error:', error);
+        if (ui.scan.status) {
+          ui.scan.status.textContent = `Error: ${error.message}`;
+        }
         processBtn.disabled = false;
       }
     });
+
     on(addTransactionBtn, 'click', () => {
       const merchant = $('#scanMerchant')?.textContent || 'Unknown';
-      const amount = $('#scanAmount')?.textContent?.replace('₸', '') || '0';
+      const amount = $('#scanAmount')?.textContent?.replace('₸', '').trim() || '0';
       const date = $('#scanDate')?.textContent || '';
       const time = $('#scanTime')?.textContent || '';
       const category = $('#scanCategory')?.textContent || 'Other';
       const id = `Lor-${Math.floor(1000 + Math.random() * 9000)}`;
-      addRow(ui.tx.list, createRow('transaction', { activity: merchant, id, date, price: `-${amount}₸`, time, category, status: 'Success' }));
+      
+      const txData = {
+        activity: merchant,
+        id,
+        date,
+        price: `-${amount}₸`,
+        time,
+        category,
+        status: 'Success'
+      };
+      
+      addRow(ui.tx.list, createRow('transaction', txData));
+      
+      refreshAll();
+      
       const txMenuItem = Array.from($$('.menu__item')).find(item => {
         const text = $('.menu__text', item)?.textContent?.trim();
         return text === 'Transaction';
       });
       txMenuItem && setActive(txMenuItem);
+      
       resetUpload();
     });
+
   };
 
   const initSettings = () => {
     const exportBtn = $('#settingsExportBtn'), clearBtn = $('#settingsClearBtn');
+    const logoutBtn = $('#settingsLogoutBtn'), deleteAccountBtn = $('#settingsDeleteAccountBtn');
     
     on(exportBtn, 'click', () => {
       const data = { transactions: readTransactionsFromList(ui.tx.list), bills: readBillsFromList(ui.bills.list), exportedAt: new Date().toISOString() };
@@ -1553,6 +2492,159 @@ Requirements:
         alert('Cache cleared!');
       }
     });
+    
+    on(logoutBtn, 'click', async () => {
+      const confirmed = confirm('Are you sure you want to log out?');
+      if (confirmed) {
+        try {
+          await authManager.signOut();
+        } catch (error) {
+          console.error('Logout error:', error);
+          alert('Failed to log out. Please try again.');
+        }
+      }
+    });
+    
+    on(deleteAccountBtn, 'click', async () => {
+      const warning = 'WARNING: This will permanently delete your account and all your data.\n\nThis action CANNOT be undone!\n\nAre you absolutely sure you want to delete your account?';
+      const firstConfirm = confirm(warning);
+      
+      if (firstConfirm) {
+        const secondConfirm = confirm('This is your last chance!\n\nType DELETE in the next prompt to confirm account deletion.');
+        
+        if (secondConfirm) {
+          const finalConfirm = prompt('Type "DELETE" (in capital letters) to confirm:');
+          
+          if (finalConfirm === 'DELETE') {
+            deleteAccountBtn.disabled = true;
+            deleteAccountBtn.textContent = 'Deleting...';
+            
+            try {
+              const success = await authManager.deleteAccount();
+              
+              if (success) {
+                alert('Your account has been deleted successfully.');
+                window.location.href = 'index.html';
+              } else {
+                alert('Failed to delete account. Please contact support.');
+                deleteAccountBtn.disabled = false;
+                deleteAccountBtn.innerHTML = '<svg class="btn__icon" width="16" height="16" viewBox="0 0 24 24" style="color: #E7413B;"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Delete Account';
+              }
+            } catch (error) {
+              console.error('Delete account error:', error);
+              alert('An error occurred while deleting your account. Please try again or contact support.');
+              deleteAccountBtn.disabled = false;
+              deleteAccountBtn.innerHTML = '<svg class="btn__icon" width="16" height="16" viewBox="0 0 24 24" style="color: #E7413B;"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Delete Account';
+            }
+          } else {
+            alert('Account deletion cancelled. You did not type "DELETE" correctly.');
+          }
+        }
+      }
+    });
+  };
+
+  const generateExampleTransactions = () => {
+    const now = new Date();
+    const categories = ['Food & Drinks', 'Transport', 'Utilities', 'Salary', 'Entertainment', 'Other'];
+    const statuses = ['Success', 'Pending', 'Failed'];
+    const activities = {
+      'Food & Drinks': ['Coffee Shop', 'Restaurant', 'Grocery Store', 'Food Delivery', 'Cafe'],
+      'Transport': ['Taxi Service', 'Gas Station', 'Public Transport', 'Parking', 'Car Service'],
+      'Utilities': ['Electricity', 'Water Supply', 'Internet', 'Mobile Plan', 'Gas Supply'],
+      'Salary': ['Monthly Salary', 'Bonus Payment', 'Freelance Income', 'Commission', 'Project Payment'],
+      'Entertainment': ['Cinema Tickets', 'Concert', 'Gym Membership', 'Streaming Service', 'Game Purchase'],
+      'Other': ['Online Shopping', 'Medical', 'Education', 'Insurance', 'Gift']
+    };
+    
+    for (let i = 0; i < 15; i++) {
+      const daysAgo = Math.floor(Math.random() * 90);
+      const date = new Date(now);
+      date.setDate(date.getDate() - daysAgo);
+      
+      const category = categories[Math.floor(Math.random() * categories.length)];
+      const activityList = activities[category];
+      const activity = activityList[Math.floor(Math.random() * activityList.length)];
+      const isIncome = category === 'Salary';
+      const amount = isIncome 
+        ? Math.floor(Math.random() * 3000000) + 500000
+        : Math.floor(Math.random() * 500000) + 5000;
+      const price = isIncome ? amount : -amount;
+      const status = statuses[Math.floor(Math.random() * statuses.length)];
+      const hours = Math.floor(Math.random() * 24);
+      const minutes = Math.floor(Math.random() * 60);
+      
+      const txData = {
+        activity,
+        id: `Lor-${Math.floor(1000 + Math.random() * 9000)}`,
+        date: `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}.${date.getFullYear()}`,
+        price: `${price < 0 ? '-' : ''}${Math.abs(price).toLocaleString('en-US', { maximumFractionDigits: 0 })}₸`,
+        time: `${pad2(hours)}:${pad2(minutes)}`,
+        category,
+        status,
+        isExample: true 
+      };
+      
+      addRow(ui.tx.list, createRow('transaction', txData));
+    }
+  };
+
+  const generateExampleBills = () => {
+    const now = new Date();
+    const categories = ['Utilities', 'Transport', 'Other'];
+    const statuses = ['Paid', 'Awaiting', 'Overdue'];
+    const activities = {
+      'Utilities': ['Electricity Bill', 'Water Supply', 'Internet Service', 'Gas Bill', 'Mobile Plan'],
+      'Transport': ['Fuel Card', 'Parking Fee', 'Car Insurance', 'Vehicle Tax', 'Toll Road'],
+      'Other': ['Office Rent', 'Insurance Payment', 'Tax Payment', 'Subscription', 'Equipment Lease']
+    };
+    
+    for (let i = 0; i < 15; i++) {
+      const daysAgo = Math.floor(Math.random() * 90);
+      const date = new Date(now);
+      date.setDate(date.getDate() - daysAgo);
+      
+      const category = categories[Math.floor(Math.random() * categories.length)];
+      const activityList = activities[category];
+      const activity = activityList[Math.floor(Math.random() * activityList.length)];
+      const amount = Math.floor(Math.random() * 500000) + 10000;
+      const status = statuses[Math.floor(Math.random() * statuses.length)];
+      const hours = Math.floor(Math.random() * 24);
+      const minutes = Math.floor(Math.random() * 60);
+      
+      const billData = {
+        activity,
+        id: `Bill-${Math.floor(1000 + Math.random() * 9000)}`,
+        date: `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}.${date.getFullYear()}`,
+        price: `-${amount.toLocaleString('en-US', { maximumFractionDigits: 0 })}₸`,
+        time: `${pad2(hours)}:${pad2(minutes)}`, 
+        category,
+        status,
+        isExample: true 
+      };
+      
+      addRow(ui.bills.list, createRow('bill', billData));
+    }
+  };
+
+  const clearAllTransactions = () => {
+    if (confirm('Are you sure you want to delete all transactions?')) {
+      if (ui.tx.list) {
+        ui.tx.list.innerHTML = '';
+        refreshAll();
+        autoSave();
+      }
+    }
+  };
+
+  const clearAllBills = () => {
+    if (confirm('Are you sure you want to delete all bills?')) {
+      if (ui.bills.list) {
+        ui.bills.list.innerHTML = '';
+        refreshAll();
+        autoSave();
+      }
+    }
   };
 
   const initHelp = () => {
@@ -1686,84 +2778,91 @@ Requirements:
   initFilterSortDropdown({ dropdown: $('.js-filter-bills'), listEl: ui.bills.list, rowSelector: '.bill-row', onAfter: () => { billsChart?.renderSoon(); updateBillsSummary(); } });
 
   on($('#exportBtn'), 'click', exportTxPdf); on($('#exportBtnBills'), 'click', exportBillsPdf);
+  on($('#clearAllTxBtn'), 'click', clearAllTransactions);
+  on($('#generateExamplesTxBtn'), 'click', generateExampleTransactions);
+  on($('#clearAllBillsBtn'), 'click', clearAllBills);
+  on($('#generateExamplesBillsBtn'), 'click', generateExampleBills);
 
-
-try {
-  const savedTransactions = await dbManager.loadTransactions();
-  const savedBills = await dbManager.loadBills();
-  
-  if (savedTransactions.length > 0) {
-    savedTransactions.forEach(tx => addRow(ui.tx.list, createRow('transaction', tx)));
-  } else {
-    [
-      { activity: 'IP Zaman Delivery', id: 'Lor-1041', date: '03.09.2025', price: '-45,000₸', time: '09:12', category: 'Food & Drinks', status: 'Success' },
-      { activity: 'LLP Nova Payroll', id: 'Lor-1042', date: '05.09.2025', price: '+1,250,000₸', time: '11:05', category: 'Salary', status: 'Success' },
-      { activity: 'Taxi CityLine', id: 'Lor-1043', date: '06.09.2025', price: '-120,000₸', time: '19:41', category: 'Transport', status: 'Success' },
-      { activity: 'Kasspi Refund', id: 'Lor-1044', date: '08.09.2025', price: '+380,000₸', time: '13:26', category: 'Other', status: 'Success' },
-      { activity: 'Almaty Energo', id: 'Lor-1045', date: '10.09.2025', price: '-250,000₸', time: '10:18', category: 'Utilities', status: 'Success' },
-      { activity: 'LLP Nova Payroll', id: 'Lor-1046', date: '12.09.2025', price: '+2,100,000₸', time: '11:03', category: 'Salary', status: 'Success' },
-      { activity: 'Cinema MegaPark', id: 'Lor-1047', date: '14.09.2025', price: '-90,000₸', time: '21:10', category: 'Entertainment', status: 'Success' },
-      { activity: 'Coffee Bar 12', id: 'Lor-1048', date: '15.09.2025', price: '-60,500₸', time: '08:44', category: 'Food & Drinks', status: 'Success' },
-      { activity: 'Freelance Retainer', id: 'Lor-1049', date: '18.09.2025', price: '+650,000₸', time: '17:22', category: 'Other', status: 'Success' },
-      { activity: 'Intercity Tickets', id: 'Lor-1050', date: '20.09.2025', price: '-310,000₸', time: '12:09', category: 'Transport', status: 'Success' },
-      { activity: 'Home Internet KZ', id: 'Lor-1051', date: '22.09.2025', price: '-140,000₸', time: '16:40', category: 'Utilities', status: 'Success' },
-      { activity: 'LLP Nova Payroll', id: 'Lor-1052', date: '25.09.2025', price: '+4,500,000₸', time: '11:02', category: 'Salary', status: 'Success' },
-      { activity: 'Concert Hall', id: 'Lor-1053', date: '27.09.2025', price: '-520,000₸', time: '20:15', category: 'Entertainment', status: 'Success' },
-      { activity: 'Client Advance', id: 'Lor-1054', date: '30.11.2025', price: '+900,000₸', time: '15:30', category: 'Other', status: 'Success' },
-      { activity: 'Grocery Market', id: 'Lor-1055', date: '03.12.2025', price: '-75,000₸', time: '18:07', category: 'Food & Drinks', status: 'Success' },
-      { activity: 'LLP Nova Payroll', id: 'Lor-1056', date: '07.12.2025', price: '+1,700,000₸', time: '11:04', category: 'Salary', status: 'Success' },
-      { activity: 'RideShare Pro', id: 'Lor-1057', date: '11.12.2025', price: '-260,000₸', time: '09:58', category: 'Transport', status: 'Success' },
-      { activity: 'Annual Bonus', id: 'Lor-1058', date: '23.12.2025', price: '+8,700,000₸', time: '12:00', category: 'Salary', status: 'Success' },
-      { activity: 'Office Utilities Bundle', id: 'Lor-1059', date: '17.11.2025', price: '-980,000₸', time: '10:22', category: 'Utilities', status: 'Pending' },
-      { activity: 'Equipment Service', id: 'Lor-1060', date: '21.12.2025', price: '-430,000₸', time: '14:55', category: 'Other', status: 'Success' }
-    ].forEach(d => addRow(ui.tx.list, createRow('transaction', d)));
-  }
-  
-  if (savedBills.length > 0) {
-    savedBills.forEach(bill => addRow(ui.bills.list, createRow('bill', bill)));
-  } else {
-    [
-      { activity: 'LLP Vector Utilities', id: 'Bill-0007', date: '09.10.2025', price: '-18,990₸', time: '10:12', category: 'Utilities', status: 'Awaiting' },
-      { activity: 'Office Rent October', id: 'Bill-0008', date: '01.10.2025', price: '-600,000₸', time: '09:05', category: 'Other', status: 'Paid' },
-      { activity: 'Home Internet KZ', id: 'Bill-0009', date: '05.10.2025', price: '-45,000₸', time: '12:30', category: 'Utilities', status: 'Paid' },
-      { activity: 'Tax Payment', id: 'Bill-0010', date: '15.10.2025', price: '-320,000₸', time: '15:20', category: 'Other', status: 'Paid' },
-      { activity: 'Water Supply', id: 'Bill-0011', date: '20.10.2025', price: '-22,500₸', time: '10:10', category: 'Utilities', status: 'Awaiting' },
-      { activity: 'Mobile Plan', id: 'Bill-0012', date: '22.10.2025', price: '-9,900₸', time: '08:40', category: 'Utilities', status: 'Paid' },
-      { activity: 'Fuel Card', id: 'Bill-0013', date: '25.10.2025', price: '-110,000₸', time: '18:15', category: 'Transport', status: 'Paid' },
-      { activity: 'Office Cleaning', id: 'Bill-0014', date: '28.10.2025', price: '-55,000₸', time: '17:00', category: 'Other', status: 'Awaiting' },
-      { activity: 'Electricity November', id: 'Bill-0015', date: '02.11.2025', price: '-260,000₸', time: '11:10', category: 'Utilities', status: 'Awaiting' },
-      { activity: 'Software Subscription', id: 'Bill-0016', date: '03.11.2025', price: '-79,000₸', time: '09:35', category: 'Other', status: 'Paid' },
-      { activity: 'Business Insurance', id: 'Bill-0017', date: '06.11.2025', price: '-140,000₸', time: '10:25', category: 'Other', status: 'Paid' },
-      { activity: 'Equipment Lease', id: 'Bill-0018', date: '09.11.2025', price: '-420,000₸', time: '14:00', category: 'Other', status: 'Overdue' },
-      { activity: 'Courier Services', id: 'Bill-0019', date: '11.11.2025', price: '-38,000₸', time: '16:45', category: 'Transport', status: 'Paid' },
-      { activity: 'Internet Penalty', id: 'Bill-0020', date: '14.11.2025', price: '-12,000₸', time: '13:15', category: 'Utilities', status: 'Overdue' },
-      { activity: 'City Parking Fines', id: 'Bill-0021', date: '26.09.2025', price: '-30,000₸', time: '19:10', category: 'Transport', status: 'Overdue' }
-    ].forEach(d => addRow(ui.bills.list, createRow('bill', d)));
-  }
-} catch (error) {
-  console.error('Failed to load user data:', error);
-}
-
-
-let saveTimeout;
-const autoSave = async () => {
-  clearTimeout(saveTimeout);
-  saveTimeout = setTimeout(async () => {
-    if (!authManager.isAuthenticated()) return;
+  try {
+    // Don't remove example rows on load anymore
     
-    try {
-      const transactions = readTransactionsFromList(ui.tx.list);
-      const bills = readBillsFromList(ui.bills.list);
-      
-      await dbManager.saveTransactions(transactions);
-      await dbManager.saveBills(bills);
-      
-      console.log('✅ Data auto-saved successfully');
-    } catch (error) {
-      console.error('❌ Auto-save failed:', error);
+    const savedTransactions = await dbManager.loadTransactions();
+    const savedBills = await dbManager.loadBills();
+    
+    if (savedTransactions.length > 0) {
+      savedTransactions.forEach(tx => {
+        // Ensure date is in DD.MM.YYYY format
+        let dateStr = tx.date;
+        if (dateStr && dateStr.includes('T')) {
+          // Convert ISO date to DD.MM.YYYY
+          const dt = new Date(dateStr);
+          if (!isNaN(dt.getTime())) {
+            dateStr = fmtFull(dt);
+          }
+        }
+        
+        addRow(ui.tx.list, createRow('transaction', {
+          ...tx,
+          date: dateStr,
+          price: tx.price || tx.priceText
+        }));
+      });
     }
-  }, 2000);
-};
+    
+    if (savedBills.length > 0) {
+      savedBills.forEach(bill => {
+        // Ensure date is in DD.MM.YYYY format
+        let dateStr = bill.date;
+        if (dateStr && dateStr.includes('T')) {
+          // Convert ISO date to DD.MM.YYYY
+          const dt = new Date(dateStr);
+          if (!isNaN(dt.getTime())) {
+            dateStr = fmtFull(dt);
+          }
+        }
+        
+        addRow(ui.bills.list, createRow('bill', {
+          ...bill,
+          date: dateStr,
+          price: bill.price || bill.priceText
+        }));
+      });
+    }
+  } catch (error) {
+    console.error('Failed to load user data:', error);
+  }
+
+  let saveTimeout;
+  const autoSave = async () => {
+    clearTimeout(saveTimeout);
+    saveTimeout = setTimeout(async () => {
+      if (!authManager.isAuthenticated()) return;
+      
+      try {
+        const transactions = readTransactionsFromList(ui.tx.list);
+        const bills = readBillsFromList(ui.bills.list);
+        
+        const txToSave = transactions.map(tx => ({
+          ...tx,
+          date: tx.dateText || (tx.date instanceof Date ? fmtFull(tx.date) : tx.date),
+          price: tx.priceText || tx.price
+        }));
+        
+        const billsToSave = bills.map(bill => ({
+          ...bill,
+          date: bill.dateText || (bill.date instanceof Date ? fmtFull(bill.date) : bill.date),
+          price: bill.priceText || bill.price
+        }));
+        
+        await dbManager.saveTransactions(txToSave);
+        await dbManager.saveBills(billsToSave);
+        
+        console.log('✅ Data auto-saved successfully');
+      } catch (error) {
+        console.error('❌ Auto-save failed:', error);
+      }
+    }, 2000);
+  };
 
 
 if (ui.tx.list) {
@@ -1810,4 +2909,3 @@ if (ui.bills.list) {
 
   
 });
-

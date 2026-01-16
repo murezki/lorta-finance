@@ -1,3 +1,4 @@
+<!-- register.html -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -102,26 +103,26 @@
       background: #FFF5F5;
     }
     .auth-submit {
-      margin-top: 8px;
-      border: 1px solid var(--accent);
-      background: var(--accent);
-      color: #303030;
-      border-radius: 10px;
-      padding: 14px;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 140ms ease;
-      font-family: "Gilroy", -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-    }
-    .auth-submit:hover {
-      background: #C382F8;
-      border-color: #C382F8;
-      transform: translateY(-1px);
-    }
-    .auth-submit:active {
-      transform: translateY(0);
-    }
+    margin-top: 8px;
+    border: 1px solid var(--border);
+  background: #fff;
+  color: #303030;
+  border-radius: 10px;
+  padding: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 140ms ease;
+  font-family: "Gilroy", -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+}
+.auth-submit:hover {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: #303030;
+}
+.auth-submit:active {
+  transform: translateY(0);
+}
     .auth-submit:disabled {
       opacity: 0.6;
       cursor: not-allowed;
@@ -259,15 +260,14 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    // Initialize Supabase client
     const SUPABASE_URL = 'https://rywipxgzsqevqjnhxnbs.supabase.co'; 
     const SUPABASE_ANON_KEY = 'sb_publishable_ranVINiGPFxq3f1doLxFFA_s1x2MKcB'; 
-    
-    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // Check if already logged in
+    const { createClient } = window.supabase;
+    const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
     (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await supabaseClient.auth.getSession();
       if (session) {
         window.location.href = 'main.html';
       }
@@ -329,14 +329,12 @@
 
       if (hasError) return;
 
-      // Show loading
       submitBtn.disabled = true;
       formElement.style.display = 'none';
       loadingState.classList.add('show');
 
       try {
-        // Sign up with Supabase
-        const { data, error } = await supabase.auth.signUp({
+        const { data, error } = await supabaseClient.auth.signUp({
           email: email,
           password: password,
           options: {
@@ -348,18 +346,20 @@
 
         if (error) throw error;
 
-        // Check if email confirmation is required
-        if (data.user && !data.session) {
-          alert('Please check your email to confirm your account before signing in.');
-          window.location.href = 'login.html';
-        } else {
-          // Success - redirect to main
-          window.location.href = 'main.html';
-        }
+if (data.user && !data.session) {
+  alert('Registration successful! Please check your email to confirm your account before logging in.');
+  setTimeout(() => {
+    window.location.href = 'login.html';
+  }, 3000);
+  return;
+}
+
+window.location.href = 'main.html';
+
+
       } catch (error) {
         console.error('Registration error:', error);
         
-        // Show error
         formElement.style.display = 'flex';
         loadingState.classList.remove('show');
         submitBtn.disabled = false;

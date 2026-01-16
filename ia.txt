@@ -1,0 +1,78 @@
+FUNCTION levenshtein(stringA, stringB)
+    n ← stringA.length
+    m ← stringB.length
+    if n = 0 then
+        return m
+    end if
+    if m = 0 then
+        return n
+    end if
+    
+    dp ← array of size (m + 1)
+    loop i from 0 to m
+        dp[i] ← i
+    end loop
+    
+    loop i from 1 to n
+        prev ← dp[0]
+        dp[0] ← i
+        loop j from 1 to m
+            temp ← dp[j]
+            if stringA[i-1] = stringB[j-1] then
+                cost ← 0
+            else
+                cost ← 1
+            end if
+            dp[j] ← min(dp[j] + 1, dp[j-1] + 1, prev + cost)
+            prev ← temp
+        end loop
+    end loop
+    
+    return dp[m]
+END FUNCTION
+
+
+FUNCTION normalize(text)
+    result ← text.toLowerCase()
+    result ← result.removeSpecialCharacters()
+    return result
+END FUNCTION
+
+
+FUNCTION scoreActivity(activity, query)
+    a ← normalize(activity)
+    q ← normalize(query)
+    
+    if a = q then
+        return 0
+    end if
+    
+    if a.startsWith(q) then
+        return 1
+    end if
+    
+    index ← a.indexOf(q)
+    if index ≠ -1 then
+        return 10 + index
+    end if
+    
+    distance ← levenshtein(a, q)
+    return 1000 + distance
+END FUNCTION
+
+
+FUNCTION findBestMatch(transactionList, query)
+    bestScore ← INFINITY
+    bestMatch ← null
+    
+    loop i from 0 to transactionList.length - 1
+        transaction ← transactionList[i]
+        score ← scoreActivity(transaction.activity, query)
+        if score < bestScore then
+            bestScore ← score
+            bestMatch ← transaction
+        end if
+    end loop
+    
+    return bestMatch
+END FUNCTION
